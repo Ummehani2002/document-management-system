@@ -73,7 +73,7 @@
                             <td style="word-break: break-word;">{{ $row['shared_by'] ?? '—' }}</td>
                             <td style="word-break: break-word;">{{ $row['shared_to'] ?? '—' }}</td>
                             <td>{{ $row['file_type'] ?? '—' }}</td>
-                            <td style="word-break: break-word;">{{ $row['file_name'] ?? '—' }}</td>
+                            <td style="white-space: nowrap;" title="{{ $row['file_name'] ?? '' }}">{{ $row['file_name'] ?? '—' }}</td>
                             <td style="white-space: nowrap;">{{ $row['date'] ?? '—' }}</td>
                             <td>{{ $row['reference_no'] ?? '—' }}</td>
                             <td>{{ $row['subject'] ?? '—' }}</td>
