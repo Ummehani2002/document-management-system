@@ -1,6 +1,13 @@
 @extends('layouts.app')
 
 @section('content')
+    <style>
+        .dms-activity-table th,
+        .dms-activity-table td {
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+    </style>
     <h2>User Activity Log</h2>
     <p style="color: #64748b; margin-top: -8px;">See uploads, edits, deletes, and shares (who shared which file to whom).</p>
 
@@ -37,7 +44,7 @@
         @if($activities->isEmpty())
             <p style="margin: 0; padding: 16px;">No activity recorded yet.</p>
         @else
-            <table class="dms-grid-table min-w-xl">
+            <table class="dms-grid-table min-w-xl dms-activity-table">
                 <thead>
                     <tr>
                         <th>Action</th>
