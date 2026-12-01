@@ -1143,3 +1143,31 @@ TXT;
     expect(DocumentFilenameParser::classifyForAutomation('', $savedAsInstruction)['document_category'])
         ->toBe('Incoming Or Outgoing Letter');
 });
+
+test('a monthly progress report stays out of the boq folder when the letter lists a boq', function () {
+    $page = <<<'TXT'
+Ref: P158.01_MPR_BB_Report-0011
+Subject: Monthly Progress Report No.0011 – June 2025
+We are sending herewith under separate cover the drawings / documents / samples listed below:
+ITEM DWGS. SPECS
+1 BOQ Bill of Quantities for the backbone roads
+TXT;
+    $file = 'P158.01_MPR_BB_Report-0011-R2.pdf';
+
+    expect(DocumentFilenameParser::classifyForAutomation($file, $page)['document_category'])->toBe('Monthly Report');
+    expect(DocumentFilenameParser::revisionNumber($page, $file, 'P158.01_MPR_BB_Report-0011'))->toBe('02');
+});
+
+test('filename R1 is the revision when the saved reference is a different code', function () {
+    expect(DocumentFilenameParser::revisionNumber(
+        "MATERIAL INSPECTION REQUEST\nDescription of Works to be inspected and /or tested\n",
+        'UNEC-PJA-MIR-FRN-INF-0001-R1-B.pdf',
+        'UNEC-PJA-MAT-INF-FRN-INF-001'
+    ))->toBe('01');
+
+    expect(DocumentFilenameParser::revisionNumber(
+        "Inspection request for preparation of the top existing surface\n",
+        'P158.01_CIR_ST_CIV-0008-R1-B.pdf',
+        'SPM/AIR/006/00'
+    ))->toBe('01');
+});

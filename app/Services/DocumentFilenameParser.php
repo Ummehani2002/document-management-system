@@ -447,6 +447,9 @@ class DocumentFilenameParser
         if (self::textLooksLikeMaterialSubmittal($window)) {
             return 'Material Submittal';
         }
+        if (self::textLooksLikeMonthlyReport($window)) {
+            return 'Monthly Report';
+        }
         if (preg_match('/(?:^|[^A-Z0-9])BOQ(?:[^A-Z0-9]|$)|\bBILL\s+OF\s+QUANTITIES\b|\bBILL\s+OF\s+QUANTITY\b/i', $window)) {
             return 'BOQ Bill Of Quantities';
         }
@@ -466,7 +469,8 @@ class DocumentFilenameParser
                 continue;
             }
             $cat = self::guessSubfolderFromTitle($line, $line);
-            if ($cat === 'Document Transmittal' && self::textLooksLikeMonthlyReport($window)) {
+            if (in_array($cat, ['Document Transmittal', 'BOQ Bill Of Quantities'], true)
+                && self::textLooksLikeMonthlyReport($window)) {
                 return 'Monthly Report';
             }
             if ($cat !== 'Other') {
@@ -1128,8 +1132,8 @@ class DocumentFilenameParser
         }
 
         $revision = self::revisionFromText($ocrText);
-        if ($revision === null && $reference !== '' && $reference !== '—') {
-            $revision = self::revisionFromFilename($fileName, $reference);
+        if ($revision === null) {
+            $revision = self::revisionFromFilename($fileName, $reference === '—' ? '' : $reference);
         }
         if ($revision === null && preg_match('/(?:[-_]R(?:EV(?:ISION)?)?\.?(\d{1,2}))$/i', $reference, $m)) {
             $revision = $m[1];
@@ -1213,19 +1217,24 @@ class DocumentFilenameParser
     {
         $stem = pathinfo($fileName, PATHINFO_FILENAME);
         $reference = trim($reference);
-        if ($stem === '' || $reference === '') {
+        if ($stem === '') {
             return null;
         }
 
-        $pattern = '/'.preg_quote($reference, '/').'(?:\s*R\.?\s*(\d{1,2})(?!\d)|[_\-]R(?:EV(?:ISION)?)?\.?\s*(\d{1,2})(?!\d)|[_\-](\d{2})(?=[_\s(]|-[A-Za-z]|$))/i';
-        if (! preg_match($pattern, $stem, $m)) {
-            return null;
-        }
-
-        foreach ([1, 2, 3] as $group) {
-            if (($m[$group] ?? '') !== '') {
-                return $m[$group];
+        if ($reference !== '') {
+            $pattern = '/'.preg_quote($reference, '/').'(?:\s*R\.?\s*(\d{1,2})(?!\d)|[_\-]R(?:EV(?:ISION)?)?\.?\s*(\d{1,2})(?!\d)|[_\-](\d{2})(?=[_\s(]|-[A-Za-z]|$))/i';
+            if (preg_match($pattern, $stem, $m)) {
+                foreach ([1, 2, 3] as $group) {
+                    if (($m[$group] ?? '') !== '') {
+                        return $m[$group];
+                    }
+                }
             }
+        }
+
+        // -R1-B and -R2 still count when the saved reference is a different code.
+        if (preg_match('/(?:^|[-_\s])R(?:EV(?:ISION)?)?\.?\s*(\d{1,2})(?!\d)/i', $stem, $m)) {
+            return $m[1];
         }
 
         return null;
@@ -3103,6 +3112,9 @@ class DocumentFilenameParser
         }
         if (preg_match('/SHOP\s*DRAWING\s*(?:\/\s*)?(?:SKETCH\s*)?SUBMITTAL|SKETCH\s*SUBMITTAL|(?:^|[^A-Z0-9])SDS(?:[^A-Z0-9]|$)/i', $upper)) {
             return 'Shop Drawing';
+        }
+        if (self::textLooksLikeMonthlyReport($upper)) {
+            return 'Monthly Report';
         }
         if (preg_match('/(?:^|[^A-Z0-9])BOQ\b|\bBOQ\b|BILL\s+OF\s+QUANTIT/i', $upper)) {
             return 'BOQ Bill Of Quantities';
