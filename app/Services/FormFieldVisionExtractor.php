@@ -73,11 +73,12 @@ Rules for reference_no:
 Rules for subject:
 - On an Employer's Instruction, subject is the full bold title under the mail header, starting with Employer's Instruction. Keep the words after "Subject" as part of that title. Do not shorten it to only "Instruction to Commence…".
 - Prefer, in this order: "Material Title", "Materials for Inspection", "Description of Materials for Inspection", "Description of Works to be inspected and /or tested", "Title / Subject", "Title & Description", "Material Description", "Drawing Title", "Method Statement Title", or "Subject:".
+- For SHOP DRAWING title blocks, subject MUST be the Drawing Title cell only (example: "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"). reference_no MUST be the Drawing Number (example: EHLD-PSE-SD-HL-SST-002), not Document No / key-plan / Computer File Reference.
 - For MATERIAL INSPECTION REQUEST forms, subject is the filled item name in "Materials for Inspection" or "Description of Materials for Inspection" (example: "Picnic table Round"). Do NOT use the photo column, "We confirm that the materials for inspection have been previously approved…", supplier, test report, or delivery note.
 - For MATERIAL SUBMITTAL forms, subject is the "Material Title" line (example: "Material Submittal for Isolator for Swimming Pool and Water Features"). Do NOT use a later checklist row such as "Material Submittal for PVC Conduits… Yes No N/A Remark".
 - For Inspection Request forms, subject MUST be the long filled line under Description of Works (example: "Inspection request for Excavation of Palm tree pits - 08 Nos. as shown in the attached drawing and site pictures.").
 - Do NOT use revision/status filename text such as "R.00 (B)_Approved as noted".
-- Do NOT use project name, client, contractor, location-only cells, or folder type names as subject.
+- Do NOT use project name, client, contractor, KEY PLAN, PO Box, phone, website, location-only cells, or folder type names as subject.
 - Keep subject to one clean sentence/paragraph; no trailing Location/Drawing Ref/Date of Inspection fields.
 PROMPT;
 

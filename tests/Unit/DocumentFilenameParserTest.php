@@ -1203,3 +1203,58 @@ test('method statement filenames keep the register subject and folder', function
         ->toBe('Method Statement');
     expect(DocumentFilenameParser::revisionNumber($nightOcr, $night, $nightMeta['reference_no']))->toBe('01');
 });
+
+test('a material submittal keeps the register and title when the page leaves them blank', function () {
+    $file = 'CMO-PSP-DS21-MAT-000041_04_B - Wooden Decking Paving - Copy.pdf';
+    $ocr = "MATERIAL SUBMITTAL\nType of Submittal MAT\n";
+    $meta = DocumentFilenameParser::extractReferenceAndSubject($ocr, $file);
+
+    expect($meta['reference_no'])->toBe('CMO-PSP-DS21-MAT-000041');
+    expect($meta['subject'])->toBe('Wooden Decking Paving');
+    expect($meta['subject'])->not->toContain('Copy');
+    expect(DocumentFilenameParser::revisionNumber($ocr, $file, $meta['reference_no']))->toBe('04');
+    expect(DocumentFilenameParser::classifyForAutomation($file, $ocr)['document_category'])
+        ->toBe('Material Submittal');
+});
+
+test('morning uploads keep the filename register instead of truncated page codes', function () {
+    $shop = DocumentFilenameParser::extractReferenceAndSubject(
+        "SHOP DRAWING\nPROJECT : EDEN HILLS LUXURY VILLAS DEVELOPMENT, UNITED ARAB EMIRATES\nUrban Design & Landscape Architecture FZ-LLC\nPO Box : 123868 Dubai, U.A.E.\nKEY PLAN: MAIN\nDRAWING TITLE\nSHADE STRUCTURE LAYOUT (SHEET 02 OF 02)\nComputer File Reference Number\nEHLD-PSE-SD-HL-SST-001 & 002.DWG\nDocument No: EHLD-PSE-SD-HL-SST-MP-001\nDrawing Number\nEHLD-PSE-SD-HL-SST-002",
+        'EHLD-PSE-SD-HL-SST-002.pdf'
+    );
+    expect($shop['reference_no'])->toBe('EHLD-PSE-SD-HL-SST-002');
+    expect($shop['reference_no'])->not->toContain('MP-001');
+    expect($shop['subject'])->toBe('SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)');
+    expect($shop['subject'])->not->toContain('PROJECT');
+    expect($shop['subject'])->not->toContain('KEY PLAN');
+    expect($shop['subject'])->not->toContain('Computer File');
+
+    $upvc = DocumentFilenameParser::extractReferenceAndSubject(
+        "MATERIAL SUBMITTAL\nMaterial Title: Material Submittal for uPVC Pipes & Fittings\nRef No: TVD-8674-WIM-PAR-MS-ME\nCatalogue Ref: 22-6527-INS-NH08-LA-SPN-00001",
+        'TVD-8674-WIM-PAR-MS-MEP-001 R00 Material Submittal for uPVC Pipes & Fitting AN.pdf'
+    );
+    expect($upvc['reference_no'])->toBe('TVD-8674-WIM-PAR-MS-MEP-001');
+    expect($upvc['subject'])->toBe('Material Submittal for uPVC Pipes & Fittings');
+    expect($upvc['subject'])->not->toContain('22-6527');
+
+    $pavcrete = DocumentFilenameParser::extractReferenceAndSubject(
+        "MATERIAL SUBMITTAL\nTitle / Subject: Pavcrete\nRef: JH-LSC-MAT-HLS-PSC-P02",
+        'JH-LSC-MAT-HLS-PSC-PAR-0134_01_B.pdf'
+    );
+    expect($pavcrete['reference_no'])->toBe('JH-LSC-MAT-HLS-PSC-PAR-0134');
+    expect($pavcrete['subject'])->toBe('Pavcrete');
+    expect($pavcrete['subject'])->not->toContain('Ref:');
+
+    $graphic = DocumentFilenameParser::extractReferenceAndSubject(
+        "MATERIAL SUBMITTAL\nSubject: PT-03 Graphic Paving\nSTREETBOND SB120 GAF TANSEEQ PROJECTS L.L.C MATERIAL SUBMITTAL",
+        '3501B-MAR-L-026 R1_B_20260213 - PT-03 Graphic Paving. In-situ Concrete (STREETBOND SB120).pdf'
+    );
+    expect($graphic['reference_no'])->toBe('3501B-MAR-L-026');
+    expect($graphic['reference_no'])->not->toContain('Subject');
+    expect($graphic['subject'])->toBe('PT-03 Graphic Paving. In-situ Concrete (STREETBOND SB120)');
+    expect(DocumentFilenameParser::revisionNumber(
+        "MATERIAL SUBMITTAL\nSubject: PT-03 Graphic Paving\n",
+        '3501B-MAR-L-026 R1_B_20260213 - PT-03 Graphic Paving. In-situ Concrete (STREETBOND SB120).pdf',
+        $graphic['reference_no']
+    ))->toBe('01');
+});

@@ -201,10 +201,13 @@ class DocumentMetaService
         }
 
         $subjectNeedsRepair = $storedSubject !== null && DocumentFilenameParser::isUnusableSubject($storedSubject);
+        $fileName = (string) $document->file_name;
 
         $pageText = trim((string) $document->ocr_text);
         if ($pageText !== '') {
-            $fromPage = DocumentFilenameParser::extractReferenceAndSubject($pageText, '');
+            // Pass the real filename so truncated / sibling / Subject-* OCR refs
+            // are corrected the same way as on upload.
+            $fromPage = DocumentFilenameParser::extractReferenceAndSubject($pageText, $fileName);
             $pageRef = self::normalizeStored((string) ($fromPage['reference_no'] ?? ''));
             $pageSubject = self::normalizeStored((string) ($fromPage['subject'] ?? ''));
             if ($pageRef !== null && $pageRef !== $storedRef) {
@@ -224,7 +227,7 @@ class DocumentMetaService
         if ($subjectNeedsRepair) {
             $parsed = DocumentFilenameParser::extractReferenceAndSubject(
                 $document->ocr_text,
-                ''
+                $fileName
             );
             $repaired = self::normalizeStored((string) ($parsed['subject'] ?? ''));
             if ($repaired !== null && ! DocumentFilenameParser::isUnusableSubject($repaired)) {
@@ -291,7 +294,10 @@ class DocumentMetaService
         string $source = 'ocr'
     ): array {
         $text = $ocrText !== null ? $ocrText : $document->ocr_text;
-        $parsed = DocumentFilenameParser::extractReferenceAndSubject($text, '');
+        $parsed = DocumentFilenameParser::extractReferenceAndSubject(
+            $text,
+            (string) $document->file_name
+        );
 
         $reference = $this->pickValue(
             $preferred['reference_no'] ?? null,

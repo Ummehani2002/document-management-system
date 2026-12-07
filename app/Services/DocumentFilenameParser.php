@@ -1007,7 +1007,11 @@ class DocumentFilenameParser
         if ($ocr !== '') {
             $normalized = self::normalizeOcrText($ocr);
 
-            $referenceNo = self::attachmentDocumentNumber($normalized);
+            // Shop-drawing title blocks: Drawing Number is the sheet; Document No may be a key-plan sibling.
+            $referenceNo = self::drawingNumberFromTitleBlock($normalized);
+            if ($referenceNo === '') {
+                $referenceNo = self::attachmentDocumentNumber($normalized);
+            }
             if ($referenceNo === '') {
                 $referenceNo = self::explicitReferenceNumber($normalized);
             }
@@ -1017,6 +1021,7 @@ class DocumentFilenameParser
                 '/(?:^|\n)\s*(?:WIR|IR)\s*(?:NO\.?|NUMBER|#|REF(?:ERENCE)?)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*INSPECTION\s*REQUEST\s*(?:NO\.?|NUMBER|REF(?:ERENCE)?)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*REL\.?\s*NO\.?\s*[:\-]?\s*(.{0,220})/is',
+                '/(?:^|\n)\s*DRAWING\s*(?:NO\.?|NUMBER|#)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*DOC(?:UMENT)?\s*(?:NO\.?|NUMBER|#)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*REF(?:ERENCE)?\s*\.?\s*(?:NO\.?|NUMBER)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*REF(?:ERENCE)?\s*\.?\s*[:\-]\s*(.{0,220})/is',
@@ -1031,16 +1036,18 @@ class DocumentFilenameParser
                 }
                 if (preg_match($re, $normalized, $m, PREG_OFFSET_CAPTURE)) {
                     $prefix = strtoupper(substr($normalized, max(0, (int) $m[0][1] - 40), 40));
-                    if (preg_match('/(?:CONTRACT|DRAWING|DWG|SPEC(?:IFICATION)?|SPC|BQ|COC|SUBMITTAL|APPROVAL)\s*$/', trim($prefix))) {
+                    if (preg_match('/(?:CONTRACT|DWG|SPEC(?:IFICATION)?|SPC|BQ|COC|SUBMITTAL|APPROVAL|COMPUTER\s+FILE|FILE\s+REFERENCE)\s*$/', trim($prefix))) {
                         continue;
                     }
                     $candidate = self::firstFormReferenceIn((string) $m[1][0]);
+                    $candidate = self::stripSpuriousReferencePrefix($candidate);
                     if ($candidate !== '') {
                         $referenceNo = $candidate;
                         break;
                     }
                 }
             }
+            $referenceNo = self::stripSpuriousReferencePrefix($referenceNo);
 
             $subject = self::extractLabeledSubject($normalized);
 
@@ -1080,37 +1087,43 @@ class DocumentFilenameParser
             $subject = '';
         }
 
-        // Page text wins when it has a real value. Filename fills a cut-off register, or a blank
-        // method-statement / stamp page where OCR did not yield usable fields.
+        // Page text wins when it has a real value. Filename fills blanks, cut-off codes,
+        // catalogue numbers, or a title-block register that is not the uploaded file.
         $pageSubjectMissing = ($subject === '' || self::isJunkSubject($subject));
-        // Bare "-MS-" also appears on material-submittal registers; require MST/MET/title.
+        $upperStem = strtoupper($nameWithoutExt);
+        $filenameHasSubmittalRegister = (bool) preg_match(
+            '/METHOD\s*STATEMENT|MATERIAL\s*SUBMITTAL|(?:^|[-_\/])(?:MST|MSS|MOS|MTS|MET|MEST|MAT|MAR)(?:[-_\/]|$)/u',
+            $upperStem
+        );
+        $filenameHasDrawingRegister = (bool) preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/u', $upperStem);
         $filenameMayFillGaps = $ocr === ''
-            || (bool) preg_match(
-                '/METHOD\s*STATEMENT|(?:^|[-_\/])(?:MST|MSS|MOS|MTS|MET|MEST)(?:[-_\/]|$)/u',
-                strtoupper($nameWithoutExt)
-            )
+            || $filenameHasSubmittalRegister
             || (bool) preg_match('/\bsoft\s+copy\b|\bsignature\s+and\b|\bcopies?\s+no\.?\b/i', $ocr);
-        if ($referenceNo !== ''
-            && self::looksLikeFormReference($filenameReference)
-            && self::referenceExtends($referenceNo, $filenameReference)) {
-            $referenceNo = $filenameReference;
-        } elseif (! self::looksLikeFormReference($referenceNo)
-            && self::looksLikeFormReference($filenameReference)
-            && $filenameMayFillGaps
-            && ($ocr === '' || $pageSubjectMissing)) {
+        $filenameMayCorrectRef = $filenameMayFillGaps || $filenameHasDrawingRegister;
+        if (self::looksLikeFormReference($filenameReference)
+            && self::shouldPreferFilenameRegister(
+                $referenceNo,
+                $filenameReference,
+                $nameWithoutExt,
+                $filenameMayFillGaps,
+                $filenameMayCorrectRef,
+                $pageSubjectMissing,
+                $subject,
+                $filenameSubject
+            )) {
             $referenceNo = $filenameReference;
         }
 
-        if ($pageSubjectMissing
-            && $filenameMayFillGaps
+        if (($pageSubjectMissing || self::subjectLooksLikeVendorChrome($subject))
+            && ($filenameMayFillGaps || ($filenameHasDrawingRegister && $pageSubjectMissing))
             && $filenameSubject !== ''
             && ! self::isJunkSubject($filenameSubject)) {
             $subject = $filenameSubject;
         }
 
         $subject = self::cleanDisplayedSubject($subject === '—' ? '' : $subject, $fileName);
-        if (($subject === '' || self::isJunkSubject($subject))
-            && $filenameMayFillGaps
+        if (($subject === '' || self::isJunkSubject($subject) || self::subjectLooksLikeVendorChrome($subject))
+            && ($filenameMayFillGaps || ($filenameHasDrawingRegister && $pageSubjectMissing))
             && $filenameSubject !== '') {
             $fromFile = self::cleanDisplayedSubject($filenameSubject, $fileName);
             if ($fromFile !== '' && ! self::isJunkSubject($fromFile)) {
@@ -1313,6 +1326,123 @@ class DocumentFilenameParser
         return self::looksLikeRegisterCode($value)
             || self::looksLikeLetterReference($value)
             || self::looksLikeProjectDocumentCode($value);
+    }
+
+    /**
+     * Prefer the uploaded register when OCR returned a blank, cut-off, catalogue,
+     * Subject-* token, or a sibling title-block number for a different sheet.
+     */
+    protected static function shouldPreferFilenameRegister(
+        string $ocrReference,
+        string $filenameReference,
+        string $nameWithoutExt,
+        bool $filenameMayFillGaps,
+        bool $filenameMayCorrectRef,
+        bool $pageSubjectMissing,
+        string $ocrSubject = '',
+        string $filenameSubject = ''
+    ): bool {
+        if (! self::looksLikeFormReference($filenameReference)) {
+            return false;
+        }
+        if (! self::looksLikeFormReference($ocrReference)) {
+            // Non-register OCR token → replace. Blank OCR ref → invent for empty/junk
+            // pages, not when the form already gave a clean subject with no Doc No.
+            if ($ocrReference !== '') {
+                return $filenameMayCorrectRef;
+            }
+            $filenameSubjectExtendsPage = $filenameSubject !== ''
+                && $ocrSubject !== ''
+                && mb_strlen($filenameSubject) > mb_strlen($ocrSubject) + 12
+                && stripos($filenameSubject, $ocrSubject) === 0;
+
+            return $filenameMayFillGaps
+                && ($pageSubjectMissing
+                    || self::subjectLooksLikeVendorChrome($ocrSubject)
+                    || $filenameSubjectExtendsPage);
+        }
+        if (! $filenameMayCorrectRef) {
+            return false;
+        }
+        if (strcasecmp($ocrReference, $filenameReference) === 0) {
+            return false;
+        }
+        if (self::referenceExtends($ocrReference, $filenameReference)) {
+            return true;
+        }
+        if (preg_match('/^Subject(?:[-_].*)?$/i', $ocrReference) || preg_match('/^\d{2}-\d{3,}-/', $ocrReference)) {
+            return true;
+        }
+        if (preg_match('/-P\d{2}$/i', $ocrReference) && preg_match('/-PAR-\d{3,}/i', $filenameReference)) {
+            return true;
+        }
+
+        $ocrParts = array_values(array_filter(explode('-', strtoupper($ocrReference))));
+        $fileParts = array_values(array_filter(explode('-', strtoupper($filenameReference))));
+        $common = 0;
+        foreach ($ocrParts as $index => $part) {
+            if (($fileParts[$index] ?? null) === $part) {
+                $common++;
+            } else {
+                break;
+            }
+        }
+
+        // Same project/discipline head, different sheet/document tail → keep the uploaded file.
+        return $common >= 3
+            && self::filenameHasStructuredRegisterCode(strtoupper($nameWithoutExt));
+    }
+
+    protected static function subjectLooksLikeVendorChrome(string $subject): bool
+    {
+        $subject = trim($subject);
+        if ($subject === '') {
+            return false;
+        }
+
+        return (bool) preg_match(
+            '/^(?:PROJECT\s*:)|KEY\s*PLAN\s*:|PO\s*Box\s*:|TANSEEQ\s+PROJECTS|\bGAF\b|L\.?L\.?C\.?\s+MATERIAL\s+SUBMITTAL|MATERIAL\s+SUBMITTAL\s*$|Urban\s+Design\s*&\s*Landscape|H\s*&\s*H\s+DEVELOPMENT/i',
+            $subject
+        );
+    }
+
+    /**
+     * Title-block "Drawing Number" / "Drawing No." for shop drawings.
+     */
+    protected static function drawingNumberFromTitleBlock(string $text): string
+    {
+        if (! preg_match(
+            '/(?:^|\n)\s*DRAWING\s+(?:NO\.?|NUMBER)\s*[:\-]?\s*(?:\R\s*)*([A-Z0-9]+(?:[-_\/.][A-Z0-9]+){2,})/i',
+            $text,
+            $m
+        )) {
+            return '';
+        }
+
+        return self::stripSpuriousReferencePrefix(strtoupper(trim((string) $m[1])));
+    }
+
+    /**
+     * OCR sometimes glues "Number" onto the next register: NUMBER-EHLD-….
+     */
+    protected static function stripSpuriousReferencePrefix(string $reference): string
+    {
+        $reference = trim($reference);
+        if ($reference === '') {
+            return '';
+        }
+
+        $stripped = preg_replace(
+            '/^(?:NUMBER|REFERENCE|DOCUMENT|DRAWING|NO|DOC)\s*[-_\/.]?\s*/i',
+            '',
+            $reference
+        ) ?? $reference;
+        $stripped = trim($stripped);
+        if ($stripped !== '' && self::looksLikeFormReference($stripped)) {
+            return strtoupper($stripped);
+        }
+
+        return self::looksLikeFormReference($reference) ? strtoupper($reference) : '';
     }
 
     /**
@@ -1608,8 +1738,16 @@ class DocumentFilenameParser
             return false;
         }
 
+        if (preg_match('/^Subject(?:[-_].*)?$/i', $value) || preg_match('/^Ref(?:erence)?(?:[-_].*)?$/i', $value)) {
+            return false;
+        }
+        // Catalogue / inspection sheet numbers, not document registers.
+        if (preg_match('/^\d{2}-\d{3,}-[A-Z0-9]+(?:-[A-Z0-9]+)+$/i', $value)) {
+            return false;
+        }
+
         foreach (preg_split('/[-_\/.]+/', $value) as $part) {
-            if (preg_match('/^(?:submittal|material|description|drawing|revision|cable|armoured|flexible|pipes?|fittings?|accessories|isolator|conduits?|operation|maintenance|manual|hardscape|softscape|package|signage|works|prequalification|finding|instruction|transmittal|com|html?|https?|www|aconex|php|org|net)$/i', $part)) {
+            if (preg_match('/^(?:submittal|material|description|drawing|revision|cable|armoured|flexible|pipes?|fittings?|accessories|isolator|conduits?|operation|maintenance|manual|hardscape|softscape|package|signage|works|prequalification|finding|instruction|transmittal|subject|com|html?|https?|www|aconex|php|org|net)$/i', $part)) {
                 return false;
             }
             if (strlen($part) >= 10 && preg_match('/[AEIOUaeiou].*[AEIOUaeiou]/', $part)) {
@@ -1697,7 +1835,8 @@ class DocumentFilenameParser
             .'|Received(?:\s+by)?|Enclosures?|Contractor(?:\'s)?\s+(?:Certification|Remarks)|B\.?O\.?Q\.?\s+Item'
             .'|Section\s+[A-Z0-9]|Submittal\s+Details|DWG\s*Ref|Item\s+Ref(?:\.?\s*No)?'
             .'|Attachments?|\bDate\b|Ref(?:erence)?\.?\s*[:\-]|\bScale\s*[:\-]|\bRev(?:ision)?\s*:'
-            .'|With\s+reference|Dear\s+Sir|Date\s+of\s+Inspection|Time\s+of\s+Inspection|Discipline';
+            .'|With\s+reference|Dear\s+Sir|Date\s+of\s+Inspection|Time\s+of\s+Inspection|Discipline'
+            .'|Computer\s+File|KEY\s*PLAN|Drawn\s+By|Checked\s+By|Approved\s+By|Concept\s+Architect|Landscape\s+Architect|Main\s+Contractor';
         $descriptionStop = $stop.'|Manufacturer|Purpose\s*(?:&(?:amp;)?|AND)\s*Location|Submittal\s+Checklist|Table\s+of\s+Contents'
             .'|Location\s+(?:Where\s+Item(?:\s+will\s+be\s+used)?|of\s+(?:the\s+)?(?:item|works?|area)|[A-Z0-9])'
             .'|Where\s+(?:the\s+)?Item\s+will\s+be\s+used|Nature\s+of\s+Inspection|Requested\s+(?:by|date)|Inspection\s+Date'
@@ -2162,7 +2301,7 @@ class DocumentFilenameParser
     protected static function trimSubjectAtNextFormField(string $subject): string
     {
         $cut = preg_split(
-            '/\s+(?:Document\s+Type\s*[:\-]?|Area\s+of\s+Use\s*[:\-]?|Materials?\s+Approval\s+Submittal\s+Ref(?:erence)?|Specification(?:\s+Clause)?\s+Ref\.?|Drawing\s+Ref(?:erence)?(?:\s*No)?\.?|Local\s+Supplier|Received(?:\s+by)?|Enclosures?|B\.?O\.?Q\.?\s+Item|Contract(?:or)?(?:\'s)?(?:\s+LOA|\s+Certification|\s+Remarks)?|Section\s+[A-Z0-9]|Submittal\s+Details|DWG\s*Ref|Item\s+Ref|Submittal\s+N[ro]|LOA\s+N[ro]|Purpose\s*(?:&|AND)\s*Location|Location\s+(?:Where\s+Item(?:\s+will\s+be\s+used)?|of\s+(?:the\s+)?(?:item|works?|area)|[A-Z0-9])|(?<![A-Za-z])Location(?=\s*:|\s+[A-Z0-9])|Where\s+(?:the\s+)?Item\s+will\s+be\s+used|Date\s+of\s+Inspection|Time\s+of\s+Inspection|Discipline|(?:Pavcrete\s+)?Manufacturer\s*\/?\s*Supplier|Installer\s*:|Submittal\s+Checklist|Table\s+of\s+Contents|\bDate\b|With\s+reference)/i',
+            '/\s+(?:Document\s+Type\s*[:\-]?|Area\s+of\s+Use\s*[:\-]?|Materials?\s+Approval\s+Submittal\s+Ref(?:erence)?|Specification(?:\s+Clause)?\s+Ref\.?|Drawing\s+Ref(?:erence)?(?:\s*No)?\.?|Catalogue\s*Ref(?:erence)?|Computer\s+File(?:\s+Reference)?|KEY\s*PLAN|Drawn\s+By|Checked\s+By|Approved\s+By|Ref(?:erence)?\.?\s*(?:No\.?|Number)?|Local\s+Supplier|Received(?:\s+by)?|Enclosures?|B\.?O\.?Q\.?\s+Item|Contract(?:or)?(?:\'s)?(?:\s+LOA|\s+Certification|\s+Remarks)?|Section\s+[A-Z0-9]|Submittal\s+Details|DWG\s*Ref|Item\s+Ref|Submittal\s+N[ro]|LOA\s+N[ro]|Purpose\s*(?:&|AND)\s*Location|Location\s+(?:Where\s+Item(?:\s+will\s+be\s+used)?|of\s+(?:the\s+)?(?:item|works?|area)|[A-Z0-9])|(?<![A-Za-z])Location(?=\s*:|\s+[A-Z0-9])|Where\s+(?:the\s+)?Item\s+will\s+be\s+used|Date\s+of\s+Inspection|Time\s+of\s+Inspection|Discipline|(?:Pavcrete\s+)?Manufacturer\s*\/?\s*Supplier|Installer\s*:|Submittal\s+Checklist|Table\s+of\s+Contents|\bDate\b|With\s+reference)/i',
             $subject,
             2
         );
@@ -2195,11 +2334,19 @@ class DocumentFilenameParser
     {
         $subject = trim(preg_replace('/\s+/u', ' ', $subject) ?? $subject);
         $subject = preg_replace('/^(?:(?:EI|EMI)\s+)?Subject\s+(?![:\-])/iu', '', $subject) ?? $subject;
+        $subject = preg_replace('/^PROJECT\s*:\s*.*$/iu', '', $subject) ?? $subject;
         $subject = preg_replace(
             '/^(?:[A-Z0-9]+(?:[_-][A-Z0-9]+)*[_-])?Sub-?Clause\s+[\d.]+(?:\s*\[[^\]]{1,80}\])?\s*[-–:]\s*/iu',
             '',
             $subject
         ) ?? $subject;
+        $subject = self::stripTrailingFormLabels($subject);
+        $subject = preg_replace(
+            '/\s+(?:Ref\.?\s*No\.?|Catalogue\s*Ref(?:erence)?|Document\s+No\.?)\s*:?\s+[A-Z0-9].*$/iu',
+            '',
+            $subject
+        ) ?? $subject;
+        $subject = preg_replace('/\s+\d{2}-\d{3,}-[A-Z0-9]+(?:-[A-Z0-9]+)*\s*\(?\s*$/iu', '', $subject) ?? $subject;
         $subject = trim($subject, " \t-–:");
 
         return $subject;
@@ -2256,6 +2403,7 @@ class DocumentFilenameParser
         $subject = preg_replace('/\s+HERE\s*$/i', '', $subject) ?? $subject;
         $subject = preg_replace('/\s*\(\d+\)\s*$/', '', $subject) ?? $subject;
         $subject = preg_replace('/[_\-\s]+[AB]\d?\s*$/i', '', $subject) ?? $subject;
+        $subject = preg_replace('/(?:\s*[-_]\s*|\s+)\(?\s*copy\s*\)?\s*$/i', '', $subject) ?? $subject;
 
         return self::cleanDisplayedSubject(trim($subject, " \t-_,."));
     }
@@ -2276,6 +2424,14 @@ class DocumentFilenameParser
             return true;
         }
         if (preg_match('/^MATERIAL\s+SUBMITTAL$/i', $value)) {
+            return true;
+        }
+        // Shop-drawing title-block chrome (project / client / key plan), not Drawing Title.
+        if (self::subjectLooksLikeVendorChrome($value)
+            || preg_match('/\bKEY\s*PLAN\s*:/i', $value)
+            || preg_match('/\bPO\s*Box\s*:/i', $value)
+            || preg_match('/\bTel\.\s*:/i', $value)
+            || preg_match('/www\.[a-z0-9.-]+\.[a-z]{2,}/i', $value)) {
             return true;
         }
         // MIR photo column, confirmation paragraph, and checklist Yes/No/N/A rows.

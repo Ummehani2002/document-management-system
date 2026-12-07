@@ -132,3 +132,62 @@ TXT;
     expect($saved->document_type)->toBe('Engineers Instruction');
     expect($saved->display_folder)->toBe('Engineers Instruction');
 });
+
+test('displayFor replaces truncated morning OCR codes with the filename register', function () {
+    $entity = Entity::create(['name' => 'Proscape']);
+    $project = Project::create([
+        'entity_id' => $entity->id,
+        'project_number' => 'PSE20231017',
+        'project_name' => 'Creek Beach',
+    ]);
+
+    $shop = Document::create([
+        'entity_id' => $entity->id,
+        'project_id' => $project->id,
+        'discipline' => 'Hard Landscape',
+        'document_type' => 'Shop Drawing',
+        'file_name' => 'EHLD-PSE-SD-HL-SST-002.pdf',
+        'file_path' => 'docs/ehld.pdf',
+        'reference_no' => 'EHLD-PSE-SD-HL-SST-MP-001',
+        'subject' => 'PROJECT : EDEN HILLS LUXURY VILLAS DEVELOPMENT, UNITED ARAB EMIRATES DD-MM-YYYY Urban Design & Landscape Architecture FZ-LLC PO Box : 123868 Dubai, U.A.E. Tel. : +971 4 2770244 www.udla.ae H & H DEVELOPMENT LLC., DUBAI, UAE KEY PLAN: MAIN',
+        'ocr_text' => "SHOP DRAWING\nPROJECT : EDEN HILLS LUXURY VILLAS DEVELOPMENT, UNITED ARAB EMIRATES\nKEY PLAN: MAIN\nDRAWING TITLE\nSHADE STRUCTURE LAYOUT (SHEET 02 OF 02)\nComputer File Reference Number\nEHLD-PSE-SD-HL-SST-001 & 002.DWG\nDocument No: EHLD-PSE-SD-HL-SST-MP-001\nDrawing Number\nEHLD-PSE-SD-HL-SST-002",
+    ]);
+
+    $upvc = Document::create([
+        'entity_id' => $entity->id,
+        'project_id' => $project->id,
+        'discipline' => 'MEP',
+        'document_type' => 'Material Submittal',
+        'file_name' => 'TVD-8674-WIM-PAR-MS-MEP-001 R00 Material Submittal for uPVC Pipes & Fitting AN.pdf',
+        'file_path' => 'docs/upvc.pdf',
+        'reference_no' => 'TVD-8674-WIM-PAR-MS-ME',
+        'subject' => 'uPVC Pipes & Fittings 22-6527-INS-NH08-LA-SPN-00001 (',
+        'ocr_text' => "MATERIAL SUBMITTAL\nMaterial Title: Material Submittal for uPVC Pipes & Fittings\nRef No: TVD-8674-WIM-PAR-MS-ME\nCatalogue Ref: 22-6527-INS-NH08-LA-SPN-00001 (",
+    ]);
+
+    $graphic = Document::create([
+        'entity_id' => $entity->id,
+        'project_id' => $project->id,
+        'discipline' => 'Hard Landscape',
+        'document_type' => 'Material Submittal',
+        'file_name' => '3501B-MAR-L-026 R1_B_20260213 - PT-03 Graphic Paving. In-situ Concrete (STREETBOND SB120).pdf',
+        'file_path' => 'docs/graphic.pdf',
+        'reference_no' => 'Subject-PT-03',
+        'revision_no' => '03',
+        'subject' => 'STREETBOND SB120 GAF TANSEEQ PROJECTS L.L.C MATERIAL SUBMITTAL',
+        'ocr_text' => "MATERIAL SUBMITTAL\nSubject: PT-03 Graphic Paving\nSTREETBOND SB120 GAF TANSEEQ PROJECTS L.L.C MATERIAL SUBMITTAL",
+    ]);
+
+    $shopMeta = DocumentMetaService::displayFor($shop->fresh());
+    expect($shopMeta['reference_no'])->toBe('EHLD-PSE-SD-HL-SST-002');
+    expect($shopMeta['subject'])->toBe('SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)');
+
+    $upvcMeta = DocumentMetaService::displayFor($upvc->fresh());
+    expect($upvcMeta['reference_no'])->toBe('TVD-8674-WIM-PAR-MS-MEP-001');
+    expect($upvcMeta['subject'])->toBe('Material Submittal for uPVC Pipes & Fittings');
+
+    $graphicMeta = DocumentMetaService::displayFor($graphic->fresh());
+    expect($graphicMeta['reference_no'])->toBe('3501B-MAR-L-026');
+    expect($graphicMeta['revision_no'])->toBe('01');
+    expect($graphicMeta['subject'])->toBe('PT-03 Graphic Paving. In-situ Concrete (STREETBOND SB120)');
+});
