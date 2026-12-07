@@ -1611,7 +1611,7 @@ class DocumentController extends Controller
         $meta = app(DocumentMetaService::class)->syncFromText($document, $text, null, 'ocr');
         $folder = (string) $document->document_type;
         if (! $document->folder_locked) {
-            $classified = DocumentFilenameParser::classifyForAutomation('', $text);
+            $classified = DocumentFilenameParser::classifyForAutomation((string) $document->file_name, $text);
             $next = (string) ($classified['document_category'] ?? '');
             if ($next !== '' && $next !== 'Other') {
                 $folder = $next;
@@ -1664,7 +1664,7 @@ class DocumentController extends Controller
         if (! is_string($ocr) || trim($ocr) === '') {
             return 'Other';
         }
-        $result = DocumentFilenameParser::classifyForAutomation('', $ocr);
+        $result = DocumentFilenameParser::classifyForAutomation($originalName, $ocr);
         $predicted = trim((string) ($result['document_category'] ?? 'Other'));
         if ($predicted === '' || ! in_array($predicted, $validSubfolders, true)) {
             return 'Other';

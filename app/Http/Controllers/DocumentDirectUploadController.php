@@ -830,7 +830,7 @@ class DocumentDirectUploadController extends Controller
         if ($ocr === null) {
             return ['category' => 'Other', 'key' => $key];
         }
-        $result = DocumentFilenameParser::classifyForAutomation('', $ocr);
+        $result = DocumentFilenameParser::classifyForAutomation($originalName, $ocr);
         $category = trim((string) ($result['document_category'] ?? 'Other'));
         if ($category === '' || ! in_array($category, $validSubfolders, true)) {
             $category = 'Other';

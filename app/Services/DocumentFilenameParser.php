@@ -1075,30 +1075,43 @@ class DocumentFilenameParser
         $nameWithoutExt = pathinfo($fileName, PATHINFO_FILENAME);
         $fromName = self::splitFilenameReferenceAndSubject($nameWithoutExt);
         $filenameSubject = self::cleanFilenameSubject($fromName['subject']);
+        $filenameReference = trim((string) ($fromName['reference_no'] ?? ''));
         if (self::isJunkSubject($subject)) {
             $subject = '';
         }
 
-        if ($ocr === '') {
-            if (! self::looksLikeFormReference($referenceNo)) {
-                if (self::looksLikeFormReference($fromName['reference_no'])) {
-                    $referenceNo = $fromName['reference_no'];
-                } elseif ($referenceNo === '') {
-                    $referenceNo = $fromName['reference_no'] !== '' ? $fromName['reference_no'] : $nameWithoutExt;
-                }
-            }
-            $referenceNo = self::looksLikeFormReference($referenceNo)
-                ? $referenceNo
-                : (self::looksLikeFormReference($fromName['reference_no'])
-                    ? $fromName['reference_no']
-                    : (self::looksLikeFormReference($nameWithoutExt) ? $nameWithoutExt : ($referenceNo !== '' ? $referenceNo : $nameWithoutExt)));
-            if ($subject === '' && $filenameSubject !== '' && ! self::isJunkSubject($filenameSubject)) {
-                $subject = $filenameSubject;
-            }
+        // Page text wins when it has a real value. Filename fills a cut-off register, or a blank
+        // method-statement / stamp page where OCR did not yield usable fields.
+        $pageSubjectMissing = ($subject === '' || self::isJunkSubject($subject));
+        // Bare "-MS-" also appears on material-submittal registers; require MST/MET/title.
+        $filenameMayFillGaps = $ocr === ''
+            || (bool) preg_match(
+                '/METHOD\s*STATEMENT|(?:^|[-_\/])(?:MST|MSS|MOS|MTS|MET|MEST)(?:[-_\/]|$)/u',
+                strtoupper($nameWithoutExt)
+            )
+            || (bool) preg_match('/\bsoft\s+copy\b|\bsignature\s+and\b|\bcopies?\s+no\.?\b/i', $ocr);
+        if ($referenceNo !== ''
+            && self::looksLikeFormReference($filenameReference)
+            && self::referenceExtends($referenceNo, $filenameReference)) {
+            $referenceNo = $filenameReference;
+        } elseif (! self::looksLikeFormReference($referenceNo)
+            && self::looksLikeFormReference($filenameReference)
+            && $filenameMayFillGaps
+            && ($ocr === '' || $pageSubjectMissing)) {
+            $referenceNo = $filenameReference;
+        }
+
+        if ($pageSubjectMissing
+            && $filenameMayFillGaps
+            && $filenameSubject !== ''
+            && ! self::isJunkSubject($filenameSubject)) {
+            $subject = $filenameSubject;
         }
 
         $subject = self::cleanDisplayedSubject($subject === '—' ? '' : $subject, $fileName);
-        if ($ocr === '' && ($subject === '' || self::isJunkSubject($subject)) && $filenameSubject !== '') {
+        if (($subject === '' || self::isJunkSubject($subject))
+            && $filenameMayFillGaps
+            && $filenameSubject !== '') {
             $fromFile = self::cleanDisplayedSubject($filenameSubject, $fileName);
             if ($fromFile !== '' && ! self::isJunkSubject($fromFile)) {
                 $subject = $fromFile;
@@ -1257,7 +1270,7 @@ class DocumentFilenameParser
             return true;
         }
 
-        return (bool) preg_match('/(?:^|[-_\/])(?:MS|MST|MSS|MOS|MTS)(?:[-_\/]|$)/u', $upper);
+        return (bool) preg_match('/(?:^|[-_\/])(?:MS|MST|MSS|MOS|MTS|MET|MEST)(?:[-_\/]|$)/u', $upper);
     }
 
     protected static function filenameHasShopDrawingCode(string $upper): bool
@@ -2242,6 +2255,7 @@ class DocumentFilenameParser
         $subject = preg_replace('/[\s_\-]+AN\b/i', '', $subject) ?? $subject;
         $subject = preg_replace('/\s+HERE\s*$/i', '', $subject) ?? $subject;
         $subject = preg_replace('/\s*\(\d+\)\s*$/', '', $subject) ?? $subject;
+        $subject = preg_replace('/[_\-\s]+[AB]\d?\s*$/i', '', $subject) ?? $subject;
 
         return self::cleanDisplayedSubject(trim($subject, " \t-_,."));
     }
@@ -2281,6 +2295,10 @@ class DocumentFilenameParser
             return true;
         }
         if (preg_match('/materials?\s+approval\s+submittal\s+ref/i', $value)) {
+            return true;
+        }
+        // Method-statement cover stamps / distribution chrome.
+        if (preg_match('/\bsoft\s+copy\b|\bsignature\s+and\b|\bcopies?\s+no\.?\b/i', $value)) {
             return true;
         }
         // Filename revision/status tails must never become Subject.
@@ -2400,6 +2418,40 @@ class DocumentFilenameParser
         $name = preg_replace('/\s*\[[A-Z0-9]{1,4}\](?:\s*\([A-Z0-9]{1,4}\))?\s*$/iu', '', $name) ?? $name;
         $name = trim($name);
 
+        // CMO-PSP-DS21-MET-000005_00_C-Method Statement for …
+        // 1150MAS-P4-LSC-MST-GEN-PSC-PAR-0002_01 - MST for Night Work Plan-B
+        // Use underscore before the revision so letter years like -L0039-23 stay intact.
+        if (preg_match(
+            '/^([A-Z0-9]+(?:-[A-Z0-9]+)+)_(\d{2})(?:[_\-][A-Z]\d?)?(?:\s*[-_]\s*|\s+)(.+)$/iu',
+            $name,
+            $m
+        )) {
+            $ref = trim((string) $m[1]);
+            $right = self::cleanFilenameSubject(trim((string) ($m[3] ?? '')));
+            if (self::looksLikeRegisterCode($ref)) {
+                return [
+                    'reference_no' => $ref,
+                    'subject' => ($right !== '' && self::looksLikeDescriptiveSubject($right)) ? $right : '',
+                ];
+            }
+        }
+
+        // C1-C2-CSC-EXLN-MST-001-R01 A_Method statement of hard Landscape works-
+        if (preg_match(
+            '/^([A-Z0-9]+(?:-[A-Z0-9]+)+)-R(\d{2})(?:\s+[A-Z]\d?)?(?:\s*[_-]?\s*|\s+)(.+)$/iu',
+            $name,
+            $m
+        )) {
+            $ref = trim((string) $m[1]);
+            $right = self::cleanFilenameSubject(trim(str_replace('_', ' ', (string) ($m[3] ?? ''))));
+            if (self::looksLikeRegisterCode($ref)) {
+                return [
+                    'reference_no' => $ref,
+                    'subject' => ($right !== '' && self::looksLikeDescriptiveSubject($right)) ? $right : '',
+                ];
+            }
+        }
+
         // Tanseeq: 3501B-IR-L-1822_R0_B_20260904
         // 3501B-MAR-L-026 R1_B_20260213 - Graphic Paving
         if (preg_match(
@@ -2435,14 +2487,16 @@ class DocumentFilenameParser
 
         // TVD-86774-WIM-PAR-MS-MEP-001-R00 Material Submittal…
         // TVD-86774-WIM-PAR-MS-MEP-003-R00-Armoured Cable AN
-        if (preg_match('/^([A-Z0-9]+(?:-[A-Z0-9]+)*-R\d{2})(?:[\s_\-]+(.+))?$/iu', $name, $m)) {
+        if (preg_match('/^([A-Z0-9]+(?:-[A-Z0-9]+)*)-R\d{2}(?:[\s_\-]+(.+))?$/iu', $name, $m)) {
             $ref = trim((string) $m[1]);
             $right = trim((string) ($m[2] ?? ''));
-            if ($right !== '' && self::looksLikeDescriptiveSubject($right)) {
-                return ['reference_no' => $ref, 'subject' => $right];
-            }
+            if (self::looksLikeRegisterCode($ref)) {
+                if ($right !== '' && self::looksLikeDescriptiveSubject($right)) {
+                    return ['reference_no' => $ref, 'subject' => $right];
+                }
 
-            return ['reference_no' => $ref, 'subject' => ''];
+                return ['reference_no' => $ref, 'subject' => ''];
+            }
         }
 
         // PSE20241028 - Eden Hills - Internal Memo
@@ -2649,18 +2703,21 @@ class DocumentFilenameParser
         if (strlen($ocr) > 25000) {
             $ocr = substr($ocr, 0, 25000);
         }
-        // Once the first page has been read, the filename is not evidence.
+        // Once the first page has been read, the filename is not the primary evidence.
+        // Structured register codes in the uploaded name still protect against a bad page read.
         $rulesName = $ocr !== '' ? '' : $filename;
         $fileCategory = self::parse($rulesName)['document_category'] ?? 'Other';
         $contentCategory = $ocr !== '' ? self::guessSubfolderFromDocumentText($ocr) : 'Other';
         $ocrHeadlineCategory = $ocr !== '' ? self::guessSubfolderFromOcrHeadingsOnly($ocr) : 'Other';
         $upperName = strtoupper(pathinfo($rulesName, PATHINFO_FILENAME));
+        $upperUploadedName = strtoupper(pathinfo($filename, PATHINFO_FILENAME));
         $hasStrongShopDrawingSignal = self::filenameHasShopDrawingCode($upperName)
             || (bool) preg_match(
                 '/(?:^|[^A-Z0-9])(?:SD|SDR)(?:[^A-Z0-9]|$)|SHOP\s*DRAWING\s*SUBMITTAL|SHOP\s*DRAWING|\bDWG\b|(?:^|[^A-Z0-9])DS[-_]\d{2,}[-_]\d{2,}|CODE\s+[A-Z0-9]/iu',
                 $upperName
             );
-        $hasStrongMethodSignal = self::filenameHasMethodStatementCode($upperName);
+        $hasStrongMethodSignal = self::filenameHasMethodStatementCode($upperName)
+            || self::filenameHasMethodStatementCode($upperUploadedName);
         $hasStrongMaterialSignal = (bool) preg_match(
             '/(?:^|[^A-Z0-9])(?:MAT|MB)(?:[^A-Z0-9]|$)|MATERIAL\s*(?:TECHNICAL\s*)?SUBMITTAL|SUBMITTAL\s+TITLE\s*[:\-]\s*MATERIAL|(?:COMMENT|COMMENTS?)\s+ON\s+MATERIAL\s+SUBMITTAL|ENGINEER\s+COMMENT\s+ON\s+MATERIAL\s+SUBMITTAL/i',
             $upperName
@@ -2883,6 +2940,16 @@ class DocumentFilenameParser
             }
         }
 
+        // A -MST-/-MET- register keeps Method Statement when OCR only mentions an instruction stamp.
+        if ($hasStrongMethodSignal
+            && in_array($category, ['Engineers Instruction', 'Incoming Or Outgoing Letter', 'Other'], true)
+            && ! self::textIsDedicatedForm($ocr)
+            && ! preg_match('/MAIL\s+TYPE\s*[:\-]?\s*(?:\R\s*)?(?:EMPLOYER|ENGINEER)\'?S?\s+INSTRUCTION/i', $ocr)) {
+            $category = 'Method Statement';
+            $source = 'filename';
+            $confidence = max($confidence, 0.92);
+        }
+
         if ($insideCategory === 'Other'
             && $ocr !== ''
             && $fileCategory === 'Incoming Or Outgoing Letter'
@@ -2988,7 +3055,7 @@ class DocumentFilenameParser
             }
         }
 
-        $meta = self::extractReferenceAndSubject($ocrText, $rulesName);
+        $meta = self::extractReferenceAndSubject($ocrText, $filename);
 
         return [
             'document_category' => $category,
@@ -3619,7 +3686,7 @@ class DocumentFilenameParser
 
         $ocr = is_string($ocrText) && trim($ocrText) !== '' ? $ocrText : null;
         if ($ocr !== null) {
-            $auto = self::classifyForAutomation('', $ocr);
+            $auto = self::classifyForAutomation((string) ($fileName ?? ''), $ocr);
             $autoCat = (string) ($auto['document_category'] ?? '');
             $autoConf = (float) ($auto['confidence'] ?? 0);
             if ($autoCat === 'Incoming Or Outgoing Letter' && self::textLooksLikePaymentApplication($ocr)) {

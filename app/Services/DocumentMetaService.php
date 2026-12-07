@@ -157,7 +157,10 @@ class DocumentMetaService
             $ocr .= "\nRef. No: ".$storedRef;
         }
 
-        $folder = (string) (DocumentFilenameParser::classifyForAutomation('', $ocr)['document_category'] ?? 'Other');
+        $folder = (string) (DocumentFilenameParser::classifyForAutomation(
+            (string) $document->file_name,
+            $ocr
+        )['document_category'] ?? 'Other');
         if ($folder === '' || $folder === 'Other' || $folder === (string) $document->document_type) {
             return;
         }

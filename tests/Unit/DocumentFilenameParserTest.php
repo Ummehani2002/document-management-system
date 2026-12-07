@@ -179,7 +179,7 @@ test('tanseeq ms filename stays method statement when ocr looks like a letter', 
 
     $result = DocumentFilenameParser::classifyForAutomation($filename, $ocr);
 
-    expect($result['document_category'])->toBe('Incoming Or Outgoing Letter');
+    expect($result['document_category'])->toBe('Method Statement');
 });
 
 test('tanseeq mas of concrete is material submittal not sample', function () {
@@ -1170,4 +1170,36 @@ test('filename R1 is the revision when the saved reference is a different code',
         'P158.01_CIR_ST_CIV-0008-R1-B.pdf',
         'SPM/AIR/006/00'
     ))->toBe('01');
+});
+
+test('method statement filenames keep the register subject and folder', function () {
+    $bamboo = 'CMO-PSP-DS21-MET-000005_00_C-Method Statement for Landscape Bamboo Decking Works.pdf';
+    $bambooMeta = DocumentFilenameParser::extractReferenceAndSubject(
+        "METHOD STATEMENT\nSoft Copy Signature Signature and\n",
+        $bamboo
+    );
+    expect($bambooMeta['reference_no'])->toBe('CMO-PSP-DS21-MET-000005');
+    expect($bambooMeta['subject'])->toBe('Method Statement for Landscape Bamboo Decking Works');
+    expect(DocumentFilenameParser::revisionNumber("METHOD STATEMENT\n", $bamboo, $bambooMeta['reference_no']))->toBe('00');
+    expect(DocumentFilenameParser::classifyForAutomation($bamboo, "METHOD STATEMENT\nSoft Copy Signature")['document_category'])
+        ->toBe('Method Statement');
+
+    $hardscape = 'C1-C2-CSC-EXLN-MST-001-R01 A_Method statement of hard Landscape works-.pdf';
+    $hardscapeMeta = DocumentFilenameParser::extractReferenceAndSubject(
+        "Copies No. 01 Method Statement for Hard Landscape Works Soft Copy Signature Signature and",
+        $hardscape
+    );
+    expect($hardscapeMeta['reference_no'])->toBe('C1-C2-CSC-EXLN-MST-001');
+    expect($hardscapeMeta['subject'])->toBe('Method statement of hard Landscape works');
+    expect($hardscapeMeta['subject'])->not->toContain('Soft Copy');
+    expect(DocumentFilenameParser::revisionNumber('', $hardscape, $hardscapeMeta['reference_no']))->toBe('01');
+
+    $night = '1150MAS-P4-LSC-MST-GEN-PSC-PAR-0002_01 - MST for Night Work Plan-B.pdf';
+    $nightOcr = "ENGINEER'S INSTRUCTION\nNight work approval note\n";
+    $nightMeta = DocumentFilenameParser::extractReferenceAndSubject($nightOcr, $night);
+    expect($nightMeta['reference_no'])->toBe('1150MAS-P4-LSC-MST-GEN-PSC-PAR-0002');
+    expect($nightMeta['subject'])->toBe('MST for Night Work Plan');
+    expect(DocumentFilenameParser::classifyForAutomation($night, $nightOcr)['document_category'])
+        ->toBe('Method Statement');
+    expect(DocumentFilenameParser::revisionNumber($nightOcr, $night, $nightMeta['reference_no']))->toBe('01');
 });
