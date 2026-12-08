@@ -68,7 +68,7 @@ Return ONLY valid JSON with these keys:
 {
   "folder": "one folder name from this exact list: {$folderChoices}",
   "reference_no": "The value labeled REFERENCE NUMBER. If that label is missing, use IR Ref No / Submittal No / Ref No / MIR No. Never use MAIL NUMBER when REFERENCE NUMBER is present.",
-  "subject": "The filled Description / Title / Subject text from the form body ONLY."
+  "subject": "The document Title / Subject / Description line from page 1 ONLY (not drawing names, not the long body letter)."
 }
 
 Rules for folder (choose exactly one from the list):
@@ -81,7 +81,7 @@ Rules for folder (choose exactly one from the list):
 - MATERIAL SUBMITTAL / MAT → Material Submittal
 - METHOD STATEMENT → Method Statement
 - SHOP DRAWING → Shop Drawing
-- RFI / Request for Information → Request For Information
+- RFI / Request for Information / Request For Information form → Request For Information
 - INTERNAL MEMO → Internal Memo
 - If unsure, pick the closest list value.
 
@@ -89,9 +89,11 @@ Rules for reference_no:
 - On an Aconex mail, MAIL NUMBER and REFERENCE NUMBER are different. Example: MAIL NUMBER AMA02012-EMPI-000086 and REFERENCE NUMBER AMA02012-WTRAN-180892 means reference_no is AMA02012-WTRAN-180892.
 - Do not return the mail number when a Reference Number is printed.
 - On a SHOP DRAWING title block, reference_no MUST be the Drawing Number cell (example: EHLD-PSE-SD-HL-SST-002). Never use Document No for a key plan (…-MP-001), Computer File Reference, or a sibling sheet number.
+- On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
 
-Rules for subject (this is the document title on page 1):
-- Read ONLY the titled form field on page 1. Prefer, in this order: "Drawing Title", "Material Title", "Materials for Inspection", "Description of Materials for Inspection", "Description of Works to be inspected and /or tested", "Title / Subject", "Title & Description", "Material Description", "Method Statement Title", or "Subject:".
+Rules for subject (this is the document Title / Description stored in Subject):
+- Prefer, in this order: "Title / Subject", "Title & Description", "Title / Description", "Subject:", "Material Title", "Materials for Inspection", "Description of Materials for Inspection", "Description of Works to be inspected and /or tested", "Drawing Title" (shop drawings only), "Method Statement Title".
+- For REQUEST FOR INFORMATION (RFI) forms, subject MUST be the bold Title / Subject / Description line of the query (example: "PA13 Zone 1 – Clarification for Type of kerb in Front of Ellington House-01 & Ellington House-01 02 Substation entrance Area"). Do NOT use DRAWING NO. / drawing TITLE table rows (e.g. "Landscape Grading & Levels Plan"). Do NOT use Contract Title. Do NOT paste the long "With reference to the above…" body paragraph unless no Title/Subject line exists.
 - On an Employer's Instruction, subject is the full bold title under the mail header, starting with Employer's Instruction. Keep the words after "Subject" as part of that title. Do not shorten it to only "Instruction to Commence…".
 - For SHOP DRAWING title blocks, subject MUST be the Drawing Title cell only (example: "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"). Never use PROJECT, CLIENT, KEY PLAN, address, phone, website, or view labels like "SHADE STRUCTURE - 10 LOCATION".
 - For MATERIAL INSPECTION REQUEST forms, subject is the filled item name in "Materials for Inspection" or "Description of Materials for Inspection" (example: "Picnic table Round"). Do NOT use the photo column, "We confirm that the materials for inspection have been previously approved…", supplier, test report, or delivery note.
@@ -99,7 +101,7 @@ Rules for subject (this is the document title on page 1):
 - For Inspection Request forms, subject MUST be the long filled line under Description of Works (example: "Inspection request for Excavation of Palm tree pits - 08 Nos. as shown in the attached drawing and site pictures.").
 - Do NOT use revision/status filename text such as "R.00 (B)_Approved as noted".
 - Do NOT use project name, client, contractor, KEY PLAN, PO Box, phone, website, location-only cells, or folder type names as subject.
-- Keep subject to one clean sentence/paragraph; no trailing Location/Drawing Ref/Date of Inspection fields.
+- Keep subject to one clean title line; no trailing Location/Drawing Ref/Date of Inspection fields.
 PROMPT;
 
         try {
