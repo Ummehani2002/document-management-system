@@ -961,7 +961,12 @@
                                         class="doc-subject-cell"
                                         data-doc-id="{{ $doc->id }}"
                                         data-file-name="{{ $doc->file_name }}"
-                                        @if(!empty($doc->file_available) && ! $doc->metaLocksAutoMeta() && \App\Services\DocumentFilenameParser::shouldAttemptBrowserSubjectOcr($doc->ocr_text, $subject, (string) $doc->file_name, $referenceNo))
+                                        @if(
+                                            ! app(\App\Services\FormFieldVisionExtractor::class)->enabled()
+                                            && !empty($doc->file_available)
+                                            && ! $doc->metaLocksAutoMeta()
+                                            && \App\Services\DocumentFilenameParser::shouldAttemptBrowserSubjectOcr($doc->ocr_text, $subject, (string) $doc->file_name, $referenceNo)
+                                        )
                                             data-needs-ocr="1"
                                             data-view-url="{{ route('documents.view', ['id' => $doc->id, 'proxy' => 1]) }}"
                                             data-ocr-url="{{ route('documents.ocr-text', ['id' => $doc->id]) }}"
@@ -1144,7 +1149,12 @@
                                 class="doc-subject-cell"
                                 data-doc-id="{{ $doc->id }}"
                                 data-file-name="{{ $doc->file_name }}"
-                                @if(!empty($doc->file_available) && ! $doc->metaLocksAutoMeta() && \App\Services\DocumentFilenameParser::shouldAttemptBrowserSubjectOcr($doc->ocr_text, $subject, (string) $doc->file_name, $referenceNo))
+                                @if(
+                                    ! app(\App\Services\FormFieldVisionExtractor::class)->enabled()
+                                    && !empty($doc->file_available)
+                                    && ! $doc->metaLocksAutoMeta()
+                                    && \App\Services\DocumentFilenameParser::shouldAttemptBrowserSubjectOcr($doc->ocr_text, $subject, (string) $doc->file_name, $referenceNo)
+                                )
                                     data-needs-ocr="1"
                                     data-view-url="{{ route('documents.view', ['id' => $doc->id, 'proxy' => 1]) }}"
                                     data-ocr-url="{{ route('documents.ocr-text', ['id' => $doc->id]) }}"
@@ -2188,10 +2198,16 @@
         } catch (e) {}
         cell.textContent = 'Reading…';
         cell.removeAttribute('data-needs-ocr');
+        var finished = false;
+        var watchdog = setTimeout(function () {
+            if (!finished && cell.textContent === 'Reading…') {
+                cell.textContent = '—';
+            }
+        }, 45000);
         try {
             var text = await window.DmsPdfOcr.extractPdfFormText(viewUrl, {
                 maxPages: 2,
-                timeoutMs: 90000,
+                timeoutMs: 40000,
                 aiExtractUrl: visionAiEnabled ? formFieldsExtractUrl : '',
                 csrf: csrf,
                 documentId: docId
@@ -2230,6 +2246,9 @@
             }
         } catch (e) {
             cell.textContent = '—';
+        } finally {
+            finished = true;
+            clearTimeout(watchdog);
         }
     }
 

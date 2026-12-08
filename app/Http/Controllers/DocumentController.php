@@ -859,6 +859,28 @@ class DocumentController extends Controller
 
                 return $document;
             });
+
+            // When vision AI is on, backfill blank Subject server-side (do not hang Search on browser OCR).
+            if (app(FormFieldVisionExtractor::class)->enabled()) {
+                $backfilled = 0;
+                foreach ($collection as $document) {
+                    if ($backfilled >= 2) {
+                        break;
+                    }
+                    if ($document->metaIsManuallyReviewed()) {
+                        continue;
+                    }
+                    $subject = trim((string) ($document->subject ?? ''));
+                    if ($subject !== '' && $subject !== '—') {
+                        continue;
+                    }
+                    if (! preg_match('/\.pdf$/i', (string) $document->file_name)) {
+                        continue;
+                    }
+                    $this->dispatchProcessOcr((int) $document->id, (bool) $document->folder_locked);
+                    $backfilled++;
+                }
+            }
         }
 
         $totalDocuments = Document::count();
