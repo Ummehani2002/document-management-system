@@ -1449,19 +1449,29 @@ class DocumentFilenameParser
         }
 
         $stripped = preg_replace(
-            '/^(?:REQUIRED|ACTION\s*REQUIRED|NUMBER|REFERENCE|DOCUMENT|DRAWING|NO|DOC)\s*[-_\/.]?\s*/i',
+            '/^(?:REQUIRED|SERIES|ACTION\s*REQUIRED|NUMBER|REFERENCE|DOCUMENT|DRAWING|NO|DOC)\s*[-_\/.]?\s*/i',
             '',
             $reference
         ) ?? $reference;
         $stripped = trim($stripped);
 
-        // Drop Contract Title / second code glued after a typed register serial.
+        // Drop Contract Title / SERIES- / second code glued after a typed register serial.
+        if (preg_match(
+            '/\b((?:DHE|PSE|PIC|AMA|EHLD|[A-Z]{2,6}\d*)-[A-Z0-9]+-(?:MTS|MAT|MAR|MIR|MST|MET|RFI|WIR|SD|SDR|SDS|MS)-(?:[A-Z0-9]+-)*\d+)\b/i',
+            $stripped,
+            $typed
+        )) {
+            return strtoupper($typed[1]);
+        }
         if (preg_match(
             '/((?:[A-Z0-9]+-){2,}(?:MTS|MAT|MAR|MIR|MST|MET|RFI|WIR|SD|SDR|SDS|MS)-(?:[A-Z]+-)*\d+)/i',
             $stripped,
             $typed
         )) {
-            return strtoupper($typed[1]);
+            $code = strtoupper($typed[1]);
+            $code = preg_replace('/^(?:REQUIRED|SERIES|NUMBER|DOCUMENT)-/i', '', $code) ?? $code;
+
+            return $code;
         }
 
         if ($stripped !== '' && self::looksLikeFormReference($stripped)) {
@@ -2527,6 +2537,18 @@ class DocumentFilenameParser
             '/^(?:material\s+submittal|material\s+inspection\s+request|request\s+for\s+information(?:\s*\(rfi\))?|method\s+statement|shop\s+drawing)$/i',
             $value
         )) {
+            return true;
+        }
+        // Truncated Contract Title fragments (not Material Description).
+        if (preg_match('/^PA\d+\s*&/i', $value)) {
+            return true;
+        }
+        if (preg_match('/Public\s+Realm|Dubai\s+Hills\s+Estate/i', $value)
+            && ! preg_match('/Material\s+Submittal\s+for\b/i', $value)
+            && mb_strlen($value) < 100) {
+            return true;
+        }
+        if (str_ends_with(rtrim($value), '&')) {
             return true;
         }
         // Shop-drawing title-block chrome (project / client / key plan), not Drawing Title.

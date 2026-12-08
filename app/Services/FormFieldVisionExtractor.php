@@ -103,7 +103,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - title = Title / Subject, Title & Description, Title / Description, or Subject: line (value beside or below the label).
 - contract_title = Contract Title value only (NOT Contract No), beside or below that label. Always fill when the Contract Title box exists.
 - subject = prefer description, then title, then contract_title. Must not be empty when any of those cells have text.
-- For MATERIAL SUBMITTAL: description MUST be "Material Submittal for 16 MM Compression fittings 600 series" style text from the Description column (first material lines only). Do not leave description blank because Manu/Supplier appears lower in the same cell — take the material lines above those labels.
+- For MATERIAL SUBMITTAL: description MUST be the Description column text naming the material, e.g. "Material Submittal for 16 MM Compression fittings 600 series". Join the wrapped lines ABOVE Manu/Supplier. Do NOT put Contract Title / "PA07 & PA13 Public Realm" into description or subject when that Description cell exists. Do NOT prefix reference_no with SERIES from "600 series".
 - NEVER put footer labels in subject/description/title (Raised By, Contractor's Authorized Signature & Stamp, Action Required, For Approval).
 - NEVER put the form/folder name alone in subject (Material Submittal, Material Inspection Request, Request For Information, RFI).
 - Never leave subject, description, title, and contract_title all empty when any Title / Description / Contract Title text is visible.
@@ -162,12 +162,16 @@ PROMPT;
             $description = $this->normalizeSubject(trim((string) ($parsed['description'] ?? '')));
             $title = $this->normalizeSubject(trim((string) ($parsed['title'] ?? '')));
             $contractTitle = $this->normalizeSubject(trim((string) ($parsed['contract_title'] ?? '')));
-            $subject = $this->pickSubject(
-                $this->normalizeSubject(trim((string) ($parsed['subject'] ?? ''))),
-                $title,
-                $description,
-                $contractTitle
-            );
+            $rawSubject = $this->normalizeSubject(trim((string) ($parsed['subject'] ?? '')));
+            // Harvest "Material Submittal for …" from any returned field (models often mis-slot it).
+            $harvested = $this->harvestLabeledDescription($parsed);
+            if ($harvested !== '') {
+                $description = $description !== '' ? $description : $harvested;
+                if ($this->looksLikeMaterialOrWorksDescription($harvested)) {
+                    $description = $harvested;
+                }
+            }
+            $subject = $this->pickSubject($rawSubject, $title, $description, $contractTitle);
             $folder = trim((string) ($parsed['folder'] ?? ''));
             $folder = $this->normalizeFolder($folder);
             $revision = $this->normalizeRevision(trim((string) ($parsed['revision_no'] ?? '')));
@@ -223,19 +227,30 @@ PROMPT;
         }
 
         $reference = preg_replace(
-            '/^(?:REQUIRED|ACTION\s*REQUIRED|FOR\s+APPROVAL|FOR\s+REVIEW|DOCUMENT\s*NO\.?|DOC\s*TRANS\s*NO\.?|REF(?:ERENCE)?(?:\s*NO\.?)?)\s*[-_:]?\s*/i',
+            '/^(?:REQUIRED|SERIES|ACTION\s*REQUIRED|FOR\s+APPROVAL|FOR\s+REVIEW|DOCUMENT\s*NO\.?|DOC\s*TRANS\s*NO\.?|REF(?:ERENCE)?(?:\s*NO\.?)?)\s*[-_:]?\s*/i',
             '',
             $reference
         ) ?? $reference;
         $reference = preg_replace('/\s+/', '', $reference) ?? $reference;
 
-        // Prefer a typed register ending in a serial (stops before glued Contract Title).
+        // Prefer a typed register ending in a serial (ignore junk prefixes like SERIES-).
+        if (preg_match(
+            '/\b((?:DHE|PSE|PIC|AMA|EHLD|[A-Z]{2,6}\d*)-[A-Z0-9]+-(?:MTS|MAT|MAR|MIR|MST|MET|RFI|WIR|SD|SDR|SDS|MS)-(?:[A-Z0-9]+-)*\d+)\b/i',
+            $reference,
+            $match
+        )) {
+            return strtoupper($match[1]);
+        }
+
         if (preg_match(
             '/((?:[A-Z0-9]+-){2,}(?:MTS|MAT|MAR|MIR|MST|MET|RFI|WIR|SD|SDR|SDS|MS)-(?:[A-Z]+-)*\d+)/i',
             $reference,
             $match
         )) {
-            return strtoupper($match[1]);
+            $code = strtoupper($match[1]);
+            $code = preg_replace('/^(?:REQUIRED|SERIES|NUMBER|DOCUMENT)-/i', '', $code) ?? $code;
+
+            return $code;
         }
 
         if (preg_match('/^((?:[A-Z0-9]+-){3,}[A-Z0-9]*\d+)(?:-[A-Z]+)?$/i', $reference, $match)) {
@@ -292,13 +307,27 @@ PROMPT;
      */
     protected function pickSubject(string $subject, string $title, string $description, string $contractTitle): string
     {
-        // Description and Title beat a bad model "subject" (e.g. Raised By).
-        foreach ([$description, $title, $subject, $contractTitle] as $candidate) {
+        $candidates = [$description, $title, $subject, $contractTitle];
+
+        // Strong win: material/works description phrasing from the Description column.
+        foreach ($candidates as $candidate) {
+            $candidate = $this->normalizeSubject($candidate);
+            if ($candidate !== '' && $this->looksLikeMaterialOrWorksDescription($candidate)
+                && ! DocumentFilenameParser::isUnusableSubject($candidate)
+                && ! $this->looksLikeContractTitleFragment($candidate)) {
+                return $candidate;
+            }
+        }
+
+        foreach ($candidates as $candidate) {
             $candidate = $this->normalizeSubject($candidate);
             if ($candidate === '') {
                 continue;
             }
             if (preg_match('/Approved\s+as\s+noted|^R\.?\d+(?:\s*\([A-Z]\))?/i', $candidate)) {
+                continue;
+            }
+            if ($this->looksLikeContractTitleFragment($candidate)) {
                 continue;
             }
             if (DocumentFilenameParser::isUnusableSubject($candidate)) {
@@ -309,11 +338,72 @@ PROMPT;
         }
 
         $contractTitle = $this->normalizeSubject($contractTitle);
-        if ($contractTitle !== '' && ! preg_match('/^(?:raised\s+by|contractor)/i', $contractTitle)) {
+        if ($contractTitle !== ''
+            && ! preg_match('/^(?:raised\s+by|contractor)/i', $contractTitle)
+            && ! $this->looksLikeContractTitleFragment($contractTitle)) {
             return $contractTitle;
         }
 
         return '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $parsed
+     */
+    protected function harvestLabeledDescription(array $parsed): string
+    {
+        $blob = trim(implode("\n", array_map(
+            static fn ($v) => is_scalar($v) ? trim((string) $v) : '',
+            $parsed
+        )));
+
+        if ($blob === '') {
+            return '';
+        }
+
+        if (preg_match(
+            '/((?:Material\s+Submittal\s+for|Material\s+Inspection(?:\s+Request)?\s+for|Inspection\s+request\s+for)\b.+?)(?=\s*(?:Manu(?:facturer)?\s*\/?\s*Supplier|Intended\s+Use|Action\s+Required|Raised\s+By|Contractor)\b|$)/iu',
+            $blob,
+            $match
+        )) {
+            return $this->normalizeSubject($match[1]);
+        }
+
+        return '';
+    }
+
+    protected function looksLikeMaterialOrWorksDescription(string $value): bool
+    {
+        return (bool) preg_match(
+            '/^(?:Material\s+Submittal\s+for|Material\s+Inspection(?:\s+Request)?\s+for|Inspection\s+request\s+for)\b/i',
+            trim($value)
+        );
+    }
+
+    /**
+     * Truncated Contract Title pieces must not become Subject when Description exists elsewhere.
+     */
+    protected function looksLikeContractTitleFragment(string $value): bool
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return false;
+        }
+        if ($this->looksLikeMaterialOrWorksDescription($value)) {
+            return false;
+        }
+        if (preg_match('/^PA\d+\b/i', $value)) {
+            return true;
+        }
+        if (preg_match('/Public\s+Realm|Dubai\s+Hills\s+Estate|Landscaping\s+Works/i', $value)
+            && ! preg_match('/Material\s+Submittal\s+for\b/i', $value)) {
+            return true;
+        }
+        if (str_ends_with($value, '&') || str_ends_with($value, '—') || str_ends_with($value, '-')) {
+            return true;
+        }
+
+        return false;
     }
 
     protected function normalizeRevision(string $revision): string
