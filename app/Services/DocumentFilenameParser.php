@@ -1344,7 +1344,7 @@ class DocumentFilenameParser
         }
 
         return (bool) preg_match(
-            '/^(?:material\s+submittal|material\s+inspection\s+request|request\s+for\s+information(?:\s*\(rfi\))?|method\s+statement|shop\s+drawing|work\s+inspection(?:\s+request)?|engineers?\s+instruction|employers?\s+instruction)$/i',
+            '/^(?:material\s+submittal|material\s+inspection\s+request|request\s+for\s+information(?:\s*\(rfi\))?|method\s+statement|shop\s+drawing|work\s+inspection(?:\s+request)?|engineers?\s+instruction(?:\s*\(\s*ei\s*\))?(?:\s+form)?|employers?\s+instruction(?:\s*\(\s*ei\s*\))?(?:\s+form)?)$/i',
             $value
         );
     }
@@ -1878,6 +1878,12 @@ class DocumentFilenameParser
             return $fromNumberAndTitle;
         }
 
+        // EI General Information: Subject row (not "Employer Instruction (EI) Form" banner).
+        $fromEiSubject = self::extractEmployerInstructionSubject($normalized);
+        if ($fromEiSubject !== '') {
+            return $fromEiSubject;
+        }
+
         // Form-specific boxes win over later checklist rows and boilerplate paragraphs.
         // Drawing Title first so shop-drawing title blocks are not filled with PROJECT/KEY PLAN.
         $fromDrawingTitle = self::extractDrawingTitleField($normalized);
@@ -2022,6 +2028,46 @@ class DocumentFilenameParser
         }
 
         return '';
+    }
+
+    /**
+     * Employer/Engineers Instruction form: Subject row in General Information.
+     * Never the banner "Employer Instruction (EI) Form".
+     */
+    protected static function extractEmployerInstructionSubject(string $normalized): string
+    {
+        if (! preg_match(
+            '/(?:^|\n)\s*Subject\s*[:\-]?\s*([^\n]{12,300})/i',
+            $normalized,
+            $m
+        )) {
+            return '';
+        }
+
+        // Prefer pages that look like EI forms (Aconex Ref / Instruction No / General Information).
+        if (! preg_match(
+            '/General\s+Information|Aconex\s+Ref|Instruction\s+No\.?|Employers?\s+Instruction|Engineers?\s+Instruction|\bEMI\b|\bEI\b/i',
+            $normalized
+        )) {
+            return '';
+        }
+
+        $value = trim(preg_replace('/\s+/', ' ', (string) $m[1]) ?? '');
+        $value = preg_replace(
+            '/\s*(?:Instruction\s+No\.?|Date\s+Issue|Project\s+Name|Contract\s+Name|Aconex\s+Ref|Issued\s+By|Received\s+By).*$/i',
+            '',
+            $value
+        ) ?? $value;
+        $value = trim($value, " \t-–:|");
+        if ($value === '' || self::isJunkSubject($value) || self::isGenericFormLabel($value)) {
+            return '';
+        }
+        if (preg_match('/^(?:employers?|engineers?)\s+instruction/i', $value)
+            && ! preg_match('/\b(?:Commence|Layer|Works|walkways|pathways|Instruction\s+to)\b/i', $value)) {
+            return '';
+        }
+
+        return $value;
     }
 
     /**
@@ -2709,6 +2755,17 @@ class DocumentFilenameParser
         $subject = preg_replace('/\s*\(\d+\)\s*$/', '', $subject) ?? $subject;
         $subject = preg_replace('/[_\-\s]+[AB]\d?\s*$/i', '', $subject) ?? $subject;
         $subject = preg_replace('/(?:\s*[-_]\s*|\s+)\(?\s*copy\s*\)?\s*$/i', '', $subject) ?? $subject;
+        // "EI Subject Instruction to Commence…" → keep the real subject text.
+        $subject = preg_replace(
+            '/^(?:EI\s+)?Subject\s+/i',
+            '',
+            $subject
+        ) ?? $subject;
+        $subject = preg_replace(
+            '/^(?:Employers?|Engineers?)\s+Instruction(?:\s*\(\s*EI\s*\))?(?:\s+Form)?\s*[-_:]?\s*/i',
+            '',
+            $subject
+        ) ?? $subject;
 
         return self::cleanDisplayedSubject(trim($subject, " \t-_,."));
     }
@@ -2734,8 +2791,15 @@ class DocumentFilenameParser
         if (preg_match('/^(?:raised\s+by|contractor(?:\'s)?\s+auth)/i', $value)) {
             return true;
         }
-        if (mb_strlen($value) <= 48 && preg_match(
-            '/^(?:material\s+submittal|material\s+inspection\s+request|request\s+for\s+information(?:\s*\(rfi\))?|method\s+statement|shop\s+drawing)$/i',
+        if (mb_strlen($value) <= 64 && preg_match(
+            '/^(?:material\s+submittal|material\s+inspection\s+request|request\s+for\s+information(?:\s*\(rfi\))?|method\s+statement|shop\s+drawing|employers?\s+instruction(?:\s*\(\s*ei\s*\))?(?:\s+form)?|engineers?\s+instruction(?:\s*\(\s*ei\s*\))?(?:\s+form)?)$/i',
+            $value
+        )) {
+            return true;
+        }
+        // Form banner / document-type chrome, not the Subject field value.
+        if (preg_match(
+            '/^(?:employers?|engineers?)\s+instruction(?:\s*\(\s*ei\s*\))?(?:\s+form)?$/i',
             $value
         )) {
             return true;

@@ -106,8 +106,15 @@ class Document extends Model
 
         if ($source === 'ai') {
             $subject = trim((string) ($this->subject ?? ''));
+            if ($subject === '' || $subject === '—') {
+                return false;
+            }
+            // Form-banner junk (e.g. "Employer Instruction (EI) Form") stays unlocked.
+            if (\App\Services\DocumentFilenameParser::isUnusableSubject($subject)) {
+                return false;
+            }
 
-            return $subject !== '' && $subject !== '—';
+            return true;
         }
 
         return false;

@@ -316,7 +316,8 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - For MATERIAL SUBMITTAL: description MUST be the Description column material text. Stop before Manu/Supplier. Do NOT use Contract Title / Project as subject when Description exists. Do NOT prefix reference_no with SERIES.
 - NEVER put Project / Client / Consultant / Contractor values into title, description, or subject.
 - NEVER put footer labels in subject (Raised By, Action Required, For Approval).
-- NEVER put the form/folder name alone in subject (Material Submittal, NCR, RFI, …).
+- NEVER put the form/folder name alone in subject (Material Submittal, NCR, RFI, Employer Instruction (EI) Form, …).
+- Employer's / Engineers Instruction (General Information table): title AND subject MUST be the Subject row value (example: "Instruction to Commence Layerworks to walkways, pathways and decking areas"). NEVER use "Employer Instruction (EI) Form", Project Name, Contract Name, or Aconex Ref as subject. reference_no MUST be Aconex Ref when present (example: 1TB02012-012C20-AMA-EMI-CM-0002).
 - Never leave subject/title/description empty when Title / Subject or Description text is visible.
 - NEVER use DRAWING NO. table rows as title/subject on RFI / correspondence / Shop Drawing Submittal.
 - NEVER paste long body paragraphs into these fields.
@@ -329,7 +330,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
   - Standalone drawing title block (no Ref. No) → Drawing Number + Drawing Title
   - Letter SUBJECT → letter subject line
-  - Email attachment packet: page1 WTRAN ignored; page2 EI → reference_no=1TB02012-012C20-AMA-EMI-CM-0002, subject=Instruction to Commence Layer Works…
+  - Email attachment packet: page1 WTRAN ignored; page2 EI → reference_no=1TB02012-012C20-AMA-EMI-CM-0002 (Aconex Ref), subject="Instruction to Commence Layerworks to walkways, pathways and decking areas" (Subject row). NOT "Employer Instruction (EI) Form".
 PROMPT;
 
         try {
@@ -557,6 +558,9 @@ PROMPT;
                 continue;
             }
             if (preg_match('/Approved\s+as\s+noted|^R\.?\d+(?:\s*\([A-Z]\))?/i', $candidate)) {
+                continue;
+            }
+            if (preg_match('/^(?:employers?|engineers?)\s+instruction(?:\s*\(\s*ei\s*\))?(?:\s+form)?$/i', $candidate)) {
                 continue;
             }
             if ($this->looksLikeContractTitleFragment($candidate) || $this->looksLikeProjectOrPartyField($candidate)) {
