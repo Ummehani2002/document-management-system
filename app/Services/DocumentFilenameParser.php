@@ -1806,6 +1806,12 @@ class DocumentFilenameParser
             return $fromDrawingTitle;
         }
 
+        // NCR / RFI: Title / Subject is the document description stored in Subject.
+        $fromTitleSubject = self::extractTitleSubjectField($normalized);
+        if ($fromTitleSubject !== '') {
+            return $fromTitleSubject;
+        }
+
         $fromMaterialTitle = self::extractMaterialTitleField($normalized);
         if ($fromMaterialTitle !== '') {
             return $fromMaterialTitle;
@@ -2046,6 +2052,63 @@ class DocumentFilenameParser
         }
 
         return '';
+    }
+
+    /**
+     * NCR / RFI / cover forms: "Title / Subject" value (not Project / Client).
+     */
+    protected static function extractTitleSubjectField(string $normalized): string
+    {
+        if (! preg_match(
+            '~TITLE\s*/\s*SUBJECT\s*[:\-]?\s*~i',
+            $normalized,
+            $m,
+            PREG_OFFSET_CAPTURE
+        )) {
+            return '';
+        }
+
+        $start = (int) $m[0][1] + strlen($m[0][0]);
+        $chunk = substr($normalized, $start, 1200);
+        $fromWindow = self::collectSubjectFromFieldWindow($chunk, [
+            'Section\s+[A-Z]',
+            'Description\s+of\s+(?:the\s+)?Non[\-\s]*Conformance',
+            'Root\s+Cause',
+            'Corrective\s+Action',
+            'Preventive\s+Action',
+            'NCR\s+Ref',
+            'Project\b',
+            'Client\b',
+            'Consultant\b',
+            'Contractor\b',
+            'Date\b',
+            'Issued\s+To',
+            'Attention\b',
+            'With\s+reference',
+            'Dear\s+Sir',
+        ]);
+
+        if ($fromWindow === '' || self::isJunkSubject($fromWindow) || self::looksLikeProjectHeaderSubject($fromWindow)) {
+            return '';
+        }
+
+        return $fromWindow;
+    }
+
+    protected static function looksLikeProjectHeaderSubject(string $value): bool
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return false;
+        }
+        if (preg_match('/\b(?:Pouring|Clarification|Inspection\s+request|Material\s+Submittal\s+for|substandard|rejected\s+concrete)\b/i', $value)) {
+            return false;
+        }
+
+        return (bool) preg_match(
+            '/\b(?:Infrastructure\s+Works|Golf\s+Estates|Jumeirah|Jouri\s+Hills\s+at)\b/i',
+            $value
+        );
     }
 
     /**
@@ -2608,6 +2671,10 @@ class DocumentFilenameParser
             return true;
         }
         if (str_ends_with(rtrim($value), '&')) {
+            return true;
+        }
+        // NCR header Project line is not Title / Subject.
+        if (self::looksLikeProjectHeaderSubject($value)) {
             return true;
         }
         // Shop-drawing title-block chrome (project / client / key plan), not Drawing Title.

@@ -86,6 +86,7 @@ Rules for folder (choose exactly one from the list):
 - METHOD STATEMENT → Method Statement
 - SHOP DRAWING → Shop Drawing
 - RFI / Request for Information / Request For Information form → Request For Information
+- NCR / NON-CONFORMANCE REPORT → NCR
 - INTERNAL MEMO → Internal Memo
 - If unsure, pick the closest list value.
 
@@ -95,27 +96,30 @@ Rules for reference_no:
 - On a SHOP DRAWING title block, reference_no MUST be the Drawing Number cell (example: EHLD-PSE-SD-HL-SST-002). Never use Document No for a key plan (…-MP-001), Computer File Reference, or a sibling sheet number.
 - On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
 - On a MATERIAL SUBMITTAL, reference_no MUST be Document No or Doc Trans No only (example: DHE-I-080-PSE-MTS-IRR-018). Never prefix with REQUIRED / Action Required / For Approval. Never append Contract Title or Contract No.
+- On an NCR / NON-CONFORMANCE REPORT, reference_no MUST be NCR Ref No (example: JH-INF-NCR-PAR-PSC-0001).
 
 Rules for description / title / contract_title / subject (EVERY document type):
 - Always fill the separate keys when those labels exist on page 1. Read by FIELD NAME.
-- On grid/table forms the VALUE is often in the cell UNDER or BESIDE the label. Read both layouts. Example: header row "Document No | Description | Rev" then the next row holds the values — description is the text in the Description column cell (may wrap onto several lines).
-- description = text from Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works. Join wrapped lines in that cell. Stop before Manu/Supplier, Intended Use, Action Required, Raised By, Contractor's Auth.
+- On grid/table forms the VALUE is often in the cell UNDER or BESIDE the label. Read both layouts.
+- description = Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works (NOT Project / Client).
 - title = Title / Subject, Title & Description, Title / Description, or Subject: line (value beside or below the label).
-- contract_title = Contract Title value only (NOT Contract No), beside or below that label. Always fill when the Contract Title box exists.
-- subject = prefer description, then title, then contract_title. Must not be empty when any of those cells have text.
-- For MATERIAL SUBMITTAL: description MUST be the Description column text naming the material, e.g. "Material Submittal for 16 MM Compression fittings 600 series". Join the wrapped lines ABOVE Manu/Supplier. Do NOT put Contract Title / "PA07 & PA13 Public Realm" into description or subject when that Description cell exists. Do NOT prefix reference_no with SERIES from "600 series".
-- NEVER put footer labels in subject/description/title (Raised By, Contractor's Authorized Signature & Stamp, Action Required, For Approval).
-- NEVER put the form/folder name alone in subject (Material Submittal, Material Inspection Request, Request For Information, RFI).
-- Never leave subject, description, title, and contract_title all empty when any Title / Description / Contract Title text is visible.
-- NEVER use Contract No alone, Client, Contractor, From, To, KEY PLAN, PO Box, phone, website, folder type name, or revision/status text as subject.
+- contract_title = Contract Title value only (NOT Contract No).
+- subject = DMS Subject. Prefer title (Title / Subject), then description, then contract_title.
+- For NCR / NON-CONFORMANCE REPORT: title AND subject MUST be the Title / Subject cell (example: "Pouring substandard/rejected concrete for precast stormwater/drainage gullies"). NEVER use Project, Client, Consultant, or Contractor as subject.
+- For MATERIAL SUBMITTAL: description MUST be the Description column material text. Stop before Manu/Supplier. Do NOT use Contract Title / Project as subject when Description exists. Do NOT prefix reference_no with SERIES.
+- NEVER put Project / Client / Consultant / Contractor values into title, description, or subject.
+- NEVER put footer labels in subject (Raised By, Action Required, For Approval).
+- NEVER put the form/folder name alone in subject (Material Submittal, NCR, RFI, …).
+- Never leave subject/title/description empty when Title / Subject or Description text is visible.
 - NEVER use DRAWING NO. table rows as title/subject on RFI / correspondence.
-- NEVER paste the long body letter ("With reference to the above…", checklist Yes/No rows) into these fields.
+- NEVER paste long body paragraphs into these fields.
 - Examples:
-  - Material Submittal table: description="Material Submittal for 16 MM Compression fittings 600 series", contract_title="DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works", subject=description
-  - RFI title="PA13 Zone 1 – Clarification for Type of kerb…", subject=title
-  - MIR description="Picnic table Round", subject=description
-  - Shop Drawing description/title="SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"
-  - Letter title/subject = letter SUBJECT line
+  - NCR Title / Subject → "Pouring substandard/rejected concrete for precast stormwater/drainage gullies" (subject=title). Project "Jouri Hills…" is NOT subject.
+  - Material Submittal Description → "Material Submittal for 16 MM Compression fittings 600 series"
+  - RFI Title / Subject → "PA13 Zone 1 – Clarification for Type of kerb…"
+  - MIR description="Picnic table Round"
+  - Shop Drawing Drawing Title → "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"
+  - Letter SUBJECT → letter subject line
 PROMPT;
 
         try {
@@ -307,13 +311,15 @@ PROMPT;
      */
     protected function pickSubject(string $subject, string $title, string $description, string $contractTitle): string
     {
-        $candidates = [$description, $title, $subject, $contractTitle];
+        // Title / Subject first (NCR/RFI), then Description material lines, then other fields.
+        $candidates = [$title, $description, $subject, $contractTitle];
 
         // Strong win: material/works description phrasing from the Description column.
-        foreach ($candidates as $candidate) {
+        foreach ([$description, $title, $subject] as $candidate) {
             $candidate = $this->normalizeSubject($candidate);
             if ($candidate !== '' && $this->looksLikeMaterialOrWorksDescription($candidate)
                 && ! DocumentFilenameParser::isUnusableSubject($candidate)
+                && ! $this->looksLikeProjectOrPartyField($candidate)
                 && ! $this->looksLikeContractTitleFragment($candidate)) {
                 return $candidate;
             }
@@ -327,7 +333,7 @@ PROMPT;
             if (preg_match('/Approved\s+as\s+noted|^R\.?\d+(?:\s*\([A-Z]\))?/i', $candidate)) {
                 continue;
             }
-            if ($this->looksLikeContractTitleFragment($candidate)) {
+            if ($this->looksLikeContractTitleFragment($candidate) || $this->looksLikeProjectOrPartyField($candidate)) {
                 continue;
             }
             if (DocumentFilenameParser::isUnusableSubject($candidate)) {
@@ -340,7 +346,8 @@ PROMPT;
         $contractTitle = $this->normalizeSubject($contractTitle);
         if ($contractTitle !== ''
             && ! preg_match('/^(?:raised\s+by|contractor)/i', $contractTitle)
-            && ! $this->looksLikeContractTitleFragment($contractTitle)) {
+            && ! $this->looksLikeContractTitleFragment($contractTitle)
+            && ! $this->looksLikeProjectOrPartyField($contractTitle)) {
             return $contractTitle;
         }
 
@@ -400,6 +407,32 @@ PROMPT;
             return true;
         }
         if (str_ends_with($value, '&') || str_ends_with($value, '—') || str_ends_with($value, '-')) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * NCR/RFI header "Project / Client / Consultant / Contractor" values are not Subject.
+     */
+    protected function looksLikeProjectOrPartyField(string $value): bool
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return false;
+        }
+        if ($this->looksLikeMaterialOrWorksDescription($value)) {
+            return false;
+        }
+        if (preg_match('/\b(?:Pouring|Clarification|Inspection\s+request|Material\s+Submittal\s+for)\b/i', $value)) {
+            return false;
+        }
+        if (preg_match('/\b(?:Infrastructure\s+Works|Golf\s+Estates|Jumeirah|Jouri\s+Hills)\b/i', $value)
+            && ! preg_match('/\b(?:Pouring|substandard|rejected|concrete|gullies)\b/i', $value)) {
+            return true;
+        }
+        if (preg_match('/^(?:ARADA|Parsons(?:\s+Overseas)?(?:\s+Limited)?|Proscape(?:\s+LLC)?|KEO(?:\s+INTERNATIONAL)?(?:\s+CONSULTANTS)?)$/i', $value)) {
             return true;
         }
 
