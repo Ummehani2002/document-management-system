@@ -1315,9 +1315,25 @@ class DocumentFilenameParser
      */
     protected static function isGenericFormLabel(string $value): bool
     {
+        $value = trim($value);
+
+        if (preg_match(
+            '/^(?:contract\s+document\s+ref\.?|contract\s+title|contract\s+no\.?|manufacturer\s*\/?\s*supplier|material\s+description|submittal\s+title|document\s+type|document\s+ref\.?|document\s+no\.?|doc\s+trans\s+no\.?|reference(?:\s*(?:no\.?|number))?|subject|description|date|re-?submittal|new\s+submittal|submittal(?:\s*(?:nr|no\.?|number))?|raised\s+by|contractor(?:\'s)?\s+auth(?:orized)?(?:\s+signature(?:\s*&?\s*stamp)?)?|action\s+required|for\s+approval|for\s+review(?:\s*&?\s*comments)?|for\s+information(?:\s*&?\s*record)?|intended\s+use|rev(?:ision)?(?:\s*no\.?)?)$/i',
+            $value
+        )) {
+            return true;
+        }
+
+        // Form / folder type names are not a Title/Description value.
+        foreach (self::allDocumentTypes() as $type) {
+            if (strcasecmp($type, $value) === 0) {
+                return true;
+            }
+        }
+
         return (bool) preg_match(
-            '/^(?:contract\s+document\s+ref\.?|manufacturer\s*\/?\s*supplier|material\s+description|submittal\s+title|document\s+type|document\s+ref\.?|reference(?:\s*(?:no\.?|number))?|subject|description|date|re-?submittal|new\s+submittal|submittal(?:\s*(?:nr|no\.?|number))?)$/i',
-            trim($value)
+            '/^(?:material\s+submittal|material\s+inspection\s+request|request\s+for\s+information(?:\s*\(rfi\))?|method\s+statement|shop\s+drawing|work\s+inspection(?:\s+request)?|engineers?\s+instruction|employers?\s+instruction)$/i',
+            $value
         );
     }
 
@@ -2307,6 +2323,11 @@ class DocumentFilenameParser
 
             $isStop = (bool) preg_match('~^(?:'.$stop.')\b~i', $line)
                 || (bool) preg_match('~(?:Pavcrete\s+)?Manufacturer\s*/?\s*Supplier\s*:~i', $line)
+                || (bool) preg_match('~^Manu(?:facturer)?\s*/?\s*Supplier\b~i', $line)
+                || (bool) preg_match('~^Intended\s+Use\b~i', $line)
+                || (bool) preg_match('~^Raised\s+By\b~i', $line)
+                || (bool) preg_match('~^Contractor(?:\'s)?\s+Auth~i', $line)
+                || (bool) preg_match('~^Action\s+Required\b~i', $line)
                 || (bool) preg_match('~^Section\s+[A-Z0-9]~i', $line)
                 || (bool) preg_match('~^(?:Installer|Concrete\s+Manufacturer)\s*:~i', $line)
                 || (bool) preg_match('~^Location\s+Where\s+Item(?:\s+will\s+be\s+used)?\b~i', $line)
@@ -2497,6 +2518,15 @@ class DocumentFilenameParser
             return true;
         }
         if (preg_match('/^MATERIAL\s+SUBMITTAL$/i', $value)) {
+            return true;
+        }
+        if (preg_match('/^(?:raised\s+by|contractor(?:\'s)?\s+auth)/i', $value)) {
+            return true;
+        }
+        if (mb_strlen($value) <= 48 && preg_match(
+            '/^(?:material\s+submittal|material\s+inspection\s+request|request\s+for\s+information(?:\s*\(rfi\))?|method\s+statement|shop\s+drawing)$/i',
+            $value
+        )) {
             return true;
         }
         // Shop-drawing title-block chrome (project / client / key plan), not Drawing Title.

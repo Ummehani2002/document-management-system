@@ -101,7 +101,10 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - description = Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works (stop before Manu/Supplier, Intended Use, Action Required).
 - title = Title / Subject, Title & Description, Title / Description, or Subject: line.
 - contract_title = Contract Title value only (NOT Contract No). Always fill when the Contract Title box exists.
-- subject = pick the best of those for the DMS Subject column: prefer title, then description, then contract_title. If only Contract Title exists, subject MUST equal contract_title.
+- subject = pick the best of those for the DMS Subject column: prefer description, then title, then contract_title.
+- For MATERIAL SUBMITTAL, description MUST be the Description cell first line(s) naming the material (example: "Material Submittal for 16 MM Compression fittings 600 series"). Stop before Manu/Supplier and Intended Use. contract_title MUST be the Contract Title cell. subject MUST be description when present, else contract_title.
+- NEVER put footer labels in subject/description/title (Raised By, Contractor's Authorized Signature & Stamp, Action Required, For Approval).
+- NEVER put the form/folder name alone in subject (Material Submittal, Material Inspection Request, Request For Information, RFI).
 - Never leave subject, description, title, and contract_title all empty when any Title / Description / Contract Title text is visible.
 - NEVER use Contract No alone, Client, Contractor, From, To, KEY PLAN, PO Box, phone, website, folder type name, or revision/status text as subject.
 - NEVER use DRAWING NO. table rows as title/subject on RFI / correspondence.
@@ -274,13 +277,15 @@ PROMPT;
     }
 
     /**
-     * Prefer Title / Description; fall back to Contract Title so Subject is never blank.
+     * Prefer Description / Title; never keep chrome like "Raised By" or folder names.
+     * Fall back to Contract Title so Subject is never blank when that box exists.
      */
     protected function pickSubject(string $subject, string $title, string $description, string $contractTitle): string
     {
-        foreach ([$subject, $title, $description, $contractTitle] as $candidate) {
-            $candidate = trim($candidate);
-            if ($candidate === '' || $candidate === '—') {
+        // Description and Title beat a bad model "subject" (e.g. Raised By).
+        foreach ([$description, $title, $subject, $contractTitle] as $candidate) {
+            $candidate = $this->normalizeSubject($candidate);
+            if ($candidate === '') {
                 continue;
             }
             if (preg_match('/Approved\s+as\s+noted|^R\.?\d+(?:\s*\([A-Z]\))?/i', $candidate)) {
@@ -293,8 +298,8 @@ PROMPT;
             return $candidate;
         }
 
-        // Contract Title may look code-heavy; still use it before leaving Subject blank.
-        if ($contractTitle !== '' && $contractTitle !== '—') {
+        $contractTitle = $this->normalizeSubject($contractTitle);
+        if ($contractTitle !== '' && ! preg_match('/^(?:raised\s+by|contractor)/i', $contractTitle)) {
             return $contractTitle;
         }
 
