@@ -118,6 +118,10 @@ class Document extends Model
             if (preg_match('/-WTRAN-|-EMPI-/i', $reference)) {
                 return false;
             }
+            // Contract Ref mistaken for letter Ref stays unlocked.
+            if (\App\Services\DocumentFilenameParser::looksLikeContractReference($reference)) {
+                return false;
+            }
 
             return true;
         }

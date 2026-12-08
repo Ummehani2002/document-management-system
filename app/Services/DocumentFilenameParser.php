@@ -1007,13 +1007,21 @@ class DocumentFilenameParser
         if ($ocr !== '') {
             $normalized = self::normalizeOcrText($ocr);
 
+            // Letters: bare "Ref:" (700478-P2-S-LTR-0245), never Contract Ref.
+            $referenceNo = self::letterHeaderRef($normalized);
             // Cover forms: header Ref. No / Reference No wins over table DRAWING NO.
-            $referenceNo = self::headerSubmittalRefNo($normalized);
+            if ($referenceNo === '') {
+                $referenceNo = self::headerSubmittalRefNo($normalized);
+            }
             if ($referenceNo === '') {
                 $referenceNo = self::attachmentDocumentNumber($normalized);
             }
             if ($referenceNo === '') {
                 $referenceNo = self::explicitReferenceNumber($normalized);
+            }
+            if ($referenceNo !== '' && self::looksLikeContractReference($referenceNo)) {
+                $letterRef = self::letterHeaderRef($normalized);
+                $referenceNo = $letterRef !== '' ? $letterRef : '';
             }
             // Standalone drawing sheets only — never prefer DRAWING NO when Ref. No exists.
             if ($referenceNo === '' && ! self::looksLikeSubmittalCoverForm($normalized)) {
@@ -1043,6 +1051,10 @@ class DocumentFilenameParser
                 if (preg_match($re, $normalized, $m, PREG_OFFSET_CAPTURE)) {
                     $prefix = strtoupper(substr($normalized, max(0, (int) $m[0][1] - 40), 40));
                     if (preg_match('/(?:CONTRACT|DWG|SPEC(?:IFICATION)?|SPC|BQ|COC|SUBMITTAL|APPROVAL|COMPUTER\s+FILE|FILE\s+REFERENCE)\s*$/', trim($prefix))) {
+                        continue;
+                    }
+                    $candidateProbe = self::firstFormReferenceIn((string) $m[1][0]);
+                    if ($candidateProbe !== '' && self::looksLikeContractReference($candidateProbe)) {
                         continue;
                     }
                     $candidate = self::firstFormReferenceIn((string) $m[1][0]);
@@ -1876,11 +1888,68 @@ class DocumentFilenameParser
     protected static function looksLikeLetterReference(string $value): bool
     {
         $value = trim($value);
+        if ($value === '' || self::looksLikeContractReference($value)) {
+            return false;
+        }
 
-        return $value !== '' && (bool) preg_match(
-            '/(?:\/|-)L\d{3,4}(?:\/|-)\d{2,4}\b|^[A-Z0-9]+(?:\/[A-Z0-9]+){2,}/i',
+        return (bool) preg_match(
+            '/(?:\/|-)L\d{3,4}(?:\/|-)\d{2,4}\b|(?:^|[-_\/])LTR[-_\/]|^[A-Z0-9]+(?:-[A-Z0-9]+){2,}\d+$|^[A-Z0-9]+(?:\/[A-Z0-9]+){2,}/i',
             $value
         );
+    }
+
+    /**
+     * Contract Ref like ALJADA/MWC/519 — not the letter Document Ref.
+     */
+    public static function looksLikeContractReference(string $value): bool
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return false;
+        }
+        if (preg_match('/(?:^|[-_\/])(?:LTR|LOR|EMI|NCR|RFI|MIR|MAT|MTS|SD)(?:[-_\/]|$)/i', $value)) {
+            return false;
+        }
+
+        // Slashy contract codes: ALJADA/MWC/519
+        return (bool) preg_match('/^[A-Z][A-Z0-9]{2,}(?:\/[A-Z0-9]+){1,4}$/i', $value);
+    }
+
+    /**
+     * Letterhead "Ref: 700478-P2-S-LTR-0245" — never "Contract Ref: …".
+     */
+    protected static function letterHeaderRef(string $text): string
+    {
+        if (! preg_match_all(
+            '/(?:^|\n)([^\n]{0,40})(?:\bRef(?:erence)?\b)\s*[:\-]\s*([A-Z0-9][A-Z0-9\-\/]{5,120})/imu',
+            $text,
+            $matches,
+            PREG_SET_ORDER
+        )) {
+            return '';
+        }
+
+        $best = '';
+        foreach ($matches as $m) {
+            $prefix = trim((string) ($m[1] ?? ''));
+            if (preg_match('/Contract\s*$/i', $prefix) || preg_match('/\bContract\b/i', $prefix)) {
+                continue;
+            }
+            $candidate = strtoupper(trim((string) $m[2]));
+            $candidate = preg_replace('/\s+/', '', $candidate) ?? $candidate;
+            if ($candidate === '' || self::looksLikeContractReference($candidate)) {
+                continue;
+            }
+            if (preg_match('/-LTR-|-LOR-|\bLTR\b/i', $candidate)
+                || self::looksLikeLetterReference($candidate)
+                || self::looksLikeRegisterCode($candidate)) {
+                if (strlen($candidate) > strlen($best)) {
+                    $best = $candidate;
+                }
+            }
+        }
+
+        return $best;
     }
 
     protected static function looksLikeRegisterCode(string $value): bool

@@ -261,20 +261,27 @@ class DocumentMetaService
             || DocumentFilenameParser::isUnusableSubject($storedSubject);
         $fileName = (string) $document->file_name;
         $mailWorkflowRef = $storedRef !== null && (bool) preg_match('/-WTRAN-|-EMPI-/i', $storedRef);
+        $contractRefMistaken = $storedRef !== null && DocumentFilenameParser::looksLikeContractReference($storedRef);
 
-        // Always replace Aconex mail WTRAN/EMPI with the attachment Document No from the filename.
-        if ($mailWorkflowRef || $subjectNeedsRepair || $storedRef === null) {
-            $fromName = DocumentFilenameParser::extractReferenceAndSubject(null, $fileName);
+        // Replace WTRAN / mistaken Contract Ref with the real Document / letter Ref from filename or page.
+        if ($mailWorkflowRef || $contractRefMistaken || $subjectNeedsRepair || $storedRef === null) {
+            $fromName = DocumentFilenameParser::extractReferenceAndSubject(
+                trim((string) $document->ocr_text) !== '' ? $document->ocr_text : null,
+                $fileName
+            );
             $nameRef = self::normalizeStored((string) ($fromName['reference_no'] ?? ''));
             if ($nameRef !== null
                 && ! preg_match('/-WTRAN-|-EMPI-/i', $nameRef)
+                && ! DocumentFilenameParser::looksLikeContractReference($nameRef)
                 && ($mailWorkflowRef
+                    || $contractRefMistaken
                     || $storedRef === null
                     || DocumentFilenameParser::referenceExtends((string) $storedRef, $nameRef))) {
                 $document->reference_no = mb_substr($nameRef, 0, 255);
                 $storedRef = $nameRef;
                 $dirty = true;
                 $mailWorkflowRef = false;
+                $contractRefMistaken = false;
             }
             if ($subjectNeedsRepair) {
                 $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));

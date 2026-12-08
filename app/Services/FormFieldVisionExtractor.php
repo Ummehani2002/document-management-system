@@ -271,7 +271,7 @@ Return ONLY valid JSON with these keys:
 }
 
 Rules for folder (choose exactly one from the list):
-- A correspondence letter has DATE, REFERENCE, FROM, TO and SUBJECT, and usually opens with "Dear Sir". File it as Incoming Or Outgoing Letter. A reference like UNEC/33408341/PROSCAPE/2025/0072 is a letter number.
+- A correspondence letter has DATE, Ref / REFERENCE, FROM, TO and SUBJECT, and usually opens with "Dear Sir". File it as Incoming Or Outgoing Letter.
 - Do not choose Material Submittal because the subject or the letter talks about material submittals. Material Submittal is only the submittal form itself (Material Title, Type of Submittal).
 - Do not choose Engineers Instruction because the company name contains Engineering or the signatory is "Eng.". Engineers Instruction is only when the document title or MAIL TYPE is an Employer's Instruction or Engineer's Instruction.
 - MAIL TYPE "Employers Instruction" or "Employer's Instruction", or a title that starts with Employer's Instruction / Engineers Instruction → Engineers Instruction. The word Instruction by itself is not a work inspection.
@@ -286,6 +286,7 @@ Rules for folder (choose exactly one from the list):
 - If unsure, pick the closest list value.
 
 Rules for reference_no:
+- Incoming / outgoing LETTERS: reference_no MUST be the letter header field labeled Ref: or Reference: (example: 700478-P2-S-LTR-0245). NEVER use Contract Ref (example: ALJADA/MWC/519). NEVER use Project as reference.
 - Aconex/email PAGE 1 is often only the mail/attachment cover. Do NOT use AMA…-WTRAN-… or AMA…-EMPI-… as reference_no for the filed document.
 - On an Aconex mail cover, prefer Document No from the attachments table / filename (example: 1TB02012-012C20-AMA-EMI-CM-0002-C0). Keep trailing -C0/-C1. If this page has only MAIL NUMBER / WTRAN REFERENCE NUMBER (AMA02012-WTRAN-180892), leave reference_no empty — never use WTRAN.
 - On the attached Employer's Instruction / form page, reference_no MUST be the document Document No / Aconex Ref / EI No (example: 1TB02012-012C20-AMA-EMI-CM-0002 or …-0002-C0), never the mail WTRAN number AMA02012-WTRAN-180892.
@@ -330,7 +331,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - Shop Drawing Submittal → reference_no=PSE20241028-EHV-SD-HLS-0004 (Ref. No), subject="Shop Drawings for Hardscape Shade Structure Layouts" (Number & Title). NOT EHLD-PSE-SD-HL-SST-001.
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
   - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER EHLD-PSE-SD-LD-EGL-001.DWG (drop .DWG), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development".
-  - Letter SUBJECT → letter subject line
+  - Letter → reference_no=700478-P2-S-LTR-0245 (Ref:), subject=Safety Observation Report No. 26. NOT Contract Ref ALJADA/MWC/519.
   - Email attachment packet: page1 AMA02012-WTRAN-180892 ignored; reference_no=1TB02012-012C20-AMA-EMI-CM-0002-C0 from attachment Document No / filename; subject from EI Subject row. NOT WTRAN.
 PROMPT;
 
@@ -450,6 +451,10 @@ PROMPT;
         }
         // Project branding slug is not Drawing Number.
         if (preg_match('/^[A-Z]{3,}-(?:HILLS|VILLAS|ESTATE|BEACH|BAY|GATE)-\d{1,4}$/i', $reference)) {
+            return '';
+        }
+        // Contract Ref (ALJADA/MWC/519) is not the letter Document Ref.
+        if (DocumentFilenameParser::looksLikeContractReference($reference)) {
             return '';
         }
         $reference = preg_replace(
