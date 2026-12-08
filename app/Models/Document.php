@@ -92,6 +92,17 @@ class Document extends Model
     }
 
     /**
+     * AI-filled or manually reviewed meta must not be overwritten by OCR / list repair.
+     */
+    public function metaLocksAutoMeta(): bool
+    {
+        $source = strtolower(trim((string) ($this->meta_source ?? '')));
+
+        return in_array($source, ['manual', 'ai'], true)
+            || ($this->meta_reviewed_at !== null && ! (bool) $this->needs_review);
+    }
+
+    /**
      * Single source of truth for the "Folder" label shown in lists.
      *
      * Delegates to DocumentFilenameParser::folderSubLabel so the dashboard,

@@ -66,33 +66,39 @@ class ProcessOCR implements ShouldQueue
                 file_put_contents($tempPath, Storage::disk($disk)->get($document->file_path));
 
                 $visionApplied = false;
-                if ($ext === 'pdf'
+                $vision = app(FormFieldVisionExtractor::class);
+                $useVision = $ext === 'pdf'
                     && ! $document->metaIsManuallyReviewed()
-                    && is_file($tempPath)) {
-                    $vision = app(FormFieldVisionExtractor::class);
-                    if ($vision->enabled()) {
-                        $ai = $vision->extractFromPdfPath($tempPath);
-                        if (is_array($ai)) {
-                            $fresh = $document->fresh();
-                            $fromAi = app(DocumentMetaService::class)->syncFromAiResult($fresh, $ai);
-                            if (! $this->preserveFolder
-                                && ! $fresh->folder_locked
-                                && ! empty($fromAi['folder'])) {
-                                $fresh->document_type = $fromAi['folder'];
-                                $fresh->save();
-                            }
-                            $visionApplied = true;
-                            \Log::info('ProcessOCR vision page-1 applied', [
-                                'document_id' => $document->id,
-                                'reference_no' => $fromAi['reference_no'] ?? null,
-                                'subject' => mb_substr((string) ($fromAi['subject'] ?? ''), 0, 120),
-                            ]);
+                    && $vision->enabled()
+                    && is_file($tempPath);
+
+                if ($useVision) {
+                    $ai = $vision->extractFromPdfPath($tempPath);
+                    if (is_array($ai)) {
+                        $fresh = $document->fresh();
+                        $fromAi = app(DocumentMetaService::class)->syncFromAiResult($fresh, $ai);
+                        if (! $this->preserveFolder
+                            && ! $fresh->folder_locked
+                            && ! empty($fromAi['folder'])) {
+                            $fresh->document_type = $fromAi['folder'];
+                            $fresh->save();
                         }
+                        $visionApplied = true;
+                        \Log::info('ProcessOCR vision page-1 applied', [
+                            'document_id' => $document->id,
+                            'reference_no' => $fromAi['reference_no'] ?? null,
+                            'subject' => mb_substr((string) ($fromAi['subject'] ?? ''), 0, 120),
+                        ]);
+                    } else {
+                        \Log::warning('ProcessOCR vision failed; skipping OCR meta overwrite', [
+                            'document_id' => $document->id,
+                        ]);
                     }
                 }
 
-                // OCR / embedded text only when vision is off or failed (and for Office files).
-                if (! $visionApplied) {
+                // OCR / embedded text only when vision is not configured (or for Office files).
+                // When vision is on, AI owns reference/subject — OCR must not overwrite them.
+                if (! $visionApplied && ! $useVision) {
                     $text = '';
                     if ($ext === 'pdf') {
                         $ocr = app(PdfFirstPageOcrService::class);
@@ -123,7 +129,7 @@ class ProcessOCR implements ShouldQueue
                     }
 
                     $document->update(['ocr_text' => $text !== '' ? $text : null]);
-                    if (! $document->metaIsManuallyReviewed()) {
+                    if (! $document->fresh()->metaLocksAutoMeta()) {
                         app(DocumentMetaService::class)->syncFromText(
                             $document->fresh(),
                             $text !== '' ? $text : $document->ocr_text,

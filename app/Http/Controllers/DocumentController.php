@@ -473,9 +473,13 @@ class DocumentController extends Controller
                 'ocr_text'      => $extractedText,
                 'modified_by_user_id' => Auth::id(),
             ]);
-            app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
+            // When vision AI is configured, page-1 AI fills reference/subject in ProcessOCR.
+            // Do not pre-fill from OCR here — that overwrites AI and causes wrong titles.
+            if (! app(FormFieldVisionExtractor::class)->enabled()) {
+                app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
+            }
             UserActivityLogger::uploaded($document, ['upload_mode' => $uploadMode]);
-            // Queue OCR so upload response returns immediately.
+            // Queue OCR/vision so upload response returns immediately.
             try {
                 $this->dispatchProcessOcr($document->id, $uploadMode === 'manual');
             } catch (\Throwable $e) {
@@ -1652,6 +1656,21 @@ class DocumentController extends Controller
         // Keep richer OCR when a weaker re-read would wipe a good Subject.
         if ($existing !== '' && $existingHasSubject && ! $newHasSubject && mb_strlen($existing) >= mb_strlen($text)) {
             $text = $existing;
+        }
+
+        // Browser OCR must not overwrite AI/manual reference + subject.
+        if ($document->metaLocksAutoMeta()) {
+            $document->ocr_text = $text;
+            $document->save();
+
+            return response()->json([
+                'ok' => true,
+                'reference_no' => $document->reference_no ?: '—',
+                'revision_no' => $document->revision_no ?: '—',
+                'subject' => $document->subject ?: '—',
+                'folder' => (string) ($document->document_type ?: '—'),
+                'meta_locked' => true,
+            ]);
         }
 
         $meta = app(DocumentMetaService::class)->syncFromText($document, $text, null, 'ocr');

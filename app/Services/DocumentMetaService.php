@@ -22,7 +22,7 @@ class DocumentMetaService
         $storedRef = self::normalizeStored((string) ($document->reference_no ?? ''));
         $storedSubject = self::normalizeStored((string) ($document->subject ?? ''));
 
-        if ($document->metaIsManuallyReviewed()) {
+        if ($document->metaLocksAutoMeta()) {
             return [
                 'reference_no' => $storedRef ?? '—',
                 'revision_no' => self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—',
@@ -75,7 +75,7 @@ class DocumentMetaService
      */
     private static function rereadEmployerInstructionPage(Document $document): void
     {
-        if ($document->folder_locked || ! $document->exists || $document->metaIsManuallyReviewed()) {
+        if ($document->folder_locked || ! $document->exists || $document->metaLocksAutoMeta()) {
             return;
         }
         if (! preg_match('/\.pdf$/i', (string) $document->file_name)) {
@@ -155,7 +155,7 @@ class DocumentMetaService
      */
     private static function repairStoredFolder(Document $document): void
     {
-        if ($document->folder_locked || ! $document->exists || $document->metaIsManuallyReviewed()) {
+        if ($document->folder_locked || ! $document->exists || $document->metaLocksAutoMeta()) {
             return;
         }
 
@@ -191,7 +191,7 @@ class DocumentMetaService
      */
     private static function repairStoredMeta(Document $document, ?string $storedRef, ?string $storedSubject): array
     {
-        if ($document->metaIsManuallyReviewed()) {
+        if ($document->metaLocksAutoMeta()) {
             return [$storedRef, $storedSubject];
         }
 
@@ -277,7 +277,7 @@ class DocumentMetaService
 
     private static function rememberRevision(Document $document, ?string $reference): string
     {
-        if ($document->metaIsManuallyReviewed()) {
+        if ($document->metaLocksAutoMeta()) {
             return self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—';
         }
 
@@ -311,7 +311,8 @@ class DocumentMetaService
         ?array $preferred = null,
         string $source = 'ocr'
     ): array {
-        if ($document->metaIsManuallyReviewed() && $source !== 'manual') {
+        // OCR/upload must not overwrite AI or manual meta. AI/manual sources may update.
+        if ($document->metaLocksAutoMeta() && ! in_array($source, ['manual', 'ai'], true)) {
             return [
                 'reference_no' => self::normalizeStored((string) ($document->reference_no ?? '')) ?? '—',
                 'revision_no' => self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—',
@@ -392,6 +393,7 @@ class DocumentMetaService
      */
     public function syncFromAiResult(Document $document, array $ai): array
     {
+        // Manual review wins; AI may refresh its own previous fill.
         if ($document->metaIsManuallyReviewed()) {
             return [
                 'reference_no' => self::normalizeStored((string) ($document->reference_no ?? '')) ?? '—',
@@ -529,7 +531,7 @@ class DocumentMetaService
             && preg_match('/DRAWING\s+TITLE|Material\s+Title|Title\s*[\/&]\s*(?:Subject|Description)|Materials?\s+for\s+Inspection/i', $ocr)) {
             $score = max($score, 0.92);
         }
-        // Clean page title + register → treat as done; no review nag.
+        // Clean page title + register â†’ treat as done; no review nag.
         if ($reference !== '—' && $reference !== ''
             && $subject !== '—' && $subject !== ''
             && ! DocumentFilenameParser::isUnusableSubject($subject)
@@ -555,7 +557,7 @@ class DocumentMetaService
 
     public static function applyConfidenceFlags(Document $document): void
     {
-        if ($document->metaIsManuallyReviewed()) {
+        if ($document->metaLocksAutoMeta()) {
             return;
         }
 
@@ -602,3 +604,4 @@ class DocumentMetaService
         return $value;
     }
 }
+

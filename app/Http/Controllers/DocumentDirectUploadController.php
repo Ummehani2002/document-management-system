@@ -13,6 +13,7 @@ use App\Services\DocumentFileReplacer;
 use App\Services\DocumentFileVersioning;
 use App\Services\DocumentLocationResolver;
 use App\Services\DocumentMetaService;
+use App\Services\FormFieldVisionExtractor;
 use App\Services\OfficeDocumentTextExtractionService;
 use App\Services\PdfFirstPageOcrService;
 use App\Services\UserActivityLogger;
@@ -705,7 +706,9 @@ class DocumentDirectUploadController extends Controller
                 $document->ocr_text = $extractedText;
                 $document->modified_by_user_id = Auth::id();
                 $document->save();
-                app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
+                if (! app(FormFieldVisionExtractor::class)->enabled()) {
+                    app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
+                }
                 UserActivityLogger::reattached($document, [
                     'upload_mode' => $uploadMode,
                 ]);
@@ -790,8 +793,10 @@ class DocumentDirectUploadController extends Controller
             'ocr_text' => $extractedText,
             'modified_by_user_id' => Auth::id(),
         ]);
-        // Persist Reference + Subject immediately (Microsoft DMS-style properties).
-        app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
+        // Vision AI fills reference/subject in ProcessOCR — do not pre-fill from OCR.
+        if (! app(FormFieldVisionExtractor::class)->enabled()) {
+            app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
+        }
         UserActivityLogger::uploaded($document, [
             'upload_mode' => $uploadMode,
         ]);
