@@ -98,11 +98,12 @@ Rules for reference_no:
 
 Rules for description / title / contract_title / subject (EVERY document type):
 - Always fill the separate keys when those labels exist on page 1. Read by FIELD NAME.
-- description = Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works (stop before Manu/Supplier, Intended Use, Action Required).
-- title = Title / Subject, Title & Description, Title / Description, or Subject: line.
-- contract_title = Contract Title value only (NOT Contract No). Always fill when the Contract Title box exists.
-- subject = pick the best of those for the DMS Subject column: prefer description, then title, then contract_title.
-- For MATERIAL SUBMITTAL, description MUST be the Description cell first line(s) naming the material (example: "Material Submittal for 16 MM Compression fittings 600 series"). Stop before Manu/Supplier and Intended Use. contract_title MUST be the Contract Title cell. subject MUST be description when present, else contract_title.
+- On grid/table forms the VALUE is often in the cell UNDER or BESIDE the label. Read both layouts. Example: header row "Document No | Description | Rev" then the next row holds the values — description is the text in the Description column cell (may wrap onto several lines).
+- description = text from Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works. Join wrapped lines in that cell. Stop before Manu/Supplier, Intended Use, Action Required, Raised By, Contractor's Auth.
+- title = Title / Subject, Title & Description, Title / Description, or Subject: line (value beside or below the label).
+- contract_title = Contract Title value only (NOT Contract No), beside or below that label. Always fill when the Contract Title box exists.
+- subject = prefer description, then title, then contract_title. Must not be empty when any of those cells have text.
+- For MATERIAL SUBMITTAL: description MUST be "Material Submittal for 16 MM Compression fittings 600 series" style text from the Description column (first material lines only). Do not leave description blank because Manu/Supplier appears lower in the same cell — take the material lines above those labels.
 - NEVER put footer labels in subject/description/title (Raised By, Contractor's Authorized Signature & Stamp, Action Required, For Approval).
 - NEVER put the form/folder name alone in subject (Material Submittal, Material Inspection Request, Request For Information, RFI).
 - Never leave subject, description, title, and contract_title all empty when any Title / Description / Contract Title text is visible.
@@ -110,7 +111,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - NEVER use DRAWING NO. table rows as title/subject on RFI / correspondence.
 - NEVER paste the long body letter ("With reference to the above…", checklist Yes/No rows) into these fields.
 - Examples:
-  - Material Submittal: description="Material Submittal for 16 MM Compression fittings 600 series", contract_title="DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works", subject=description (or contract_title if description blank)
+  - Material Submittal table: description="Material Submittal for 16 MM Compression fittings 600 series", contract_title="DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works", subject=description
   - RFI title="PA13 Zone 1 – Clarification for Type of kerb…", subject=title
   - MIR description="Picnic table Round", subject=description
   - Shop Drawing description/title="SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"
@@ -272,6 +273,15 @@ PROMPT;
             '',
             $subject
         ) ?? $subject;
+
+        // Keep the material title line(s) even when the model returns the whole Description cell.
+        if (preg_match(
+            '/((?:Material\s+Submittal\s+for|Material\s+Inspection(?:\s+Request)?\s+for|Inspection\s+request\s+for)\b.+?)(?=\s*(?:Manu(?:facturer)?\s*\/?\s*Supplier|Intended\s+Use|Action\s+Required)\b|$)/iu',
+            $subject,
+            $match
+        )) {
+            $subject = trim($match[1]);
+        }
 
         return trim($subject, " \t-–:");
     }

@@ -135,7 +135,16 @@ class DocumentVersionSaver
                 return;
             }
 
-            ProcessOCR::dispatch($documentId);
+            dispatch(function () use ($documentId) {
+                try {
+                    (new ProcessOCR($documentId))->handle();
+                } catch (\Throwable $e) {
+                    Log::warning('ProcessOCR afterResponse failed', [
+                        'document_id' => $documentId,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            })->afterResponse();
         } catch (\Throwable $e) {
             Log::warning('ProcessOCR after version save failed', [
                 'document_id' => $documentId,

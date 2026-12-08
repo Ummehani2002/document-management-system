@@ -981,14 +981,23 @@ class DocumentDirectUploadController extends Controller
 
     protected function dispatchProcessOcr(int $documentId, bool $preserveFolder = false): void
     {
-        // Vision/OCR can take longer than Laravel Cloud's proxy allows on chunk-finish.
-        // Queue when a real worker is configured; only run inline on the sync driver.
+        // Vision can exceed Cloud's proxy time if run before the response.
+        // afterResponse keeps upload fast and still runs without a queue worker.
         if ((string) config('queue.default') === 'sync') {
             (new ProcessOCR($documentId, $preserveFolder))->handle();
 
             return;
         }
 
-        ProcessOCR::dispatch($documentId, $preserveFolder);
+        dispatch(function () use ($documentId, $preserveFolder) {
+            try {
+                (new ProcessOCR($documentId, $preserveFolder))->handle();
+            } catch (\Throwable $e) {
+                Log::warning('ProcessOCR afterResponse failed', [
+                    'document_id' => $documentId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->afterResponse();
     }
 }

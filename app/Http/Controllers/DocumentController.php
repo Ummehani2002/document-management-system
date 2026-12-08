@@ -1603,7 +1603,16 @@ class DocumentController extends Controller
             return;
         }
 
-        ProcessOCR::dispatch($documentId, $preserveFolder);
+        dispatch(function () use ($documentId, $preserveFolder) {
+            try {
+                (new ProcessOCR($documentId, $preserveFolder))->handle();
+            } catch (\Throwable $e) {
+                \Log::warning('ProcessOCR afterResponse failed', [
+                    'document_id' => $documentId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->afterResponse();
     }
 
     /**
