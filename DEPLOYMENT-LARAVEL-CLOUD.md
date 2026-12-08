@@ -279,6 +279,7 @@ COMPOSER_DEV_MODE=0 composer install
 | **npm ERR!** or **npm ci** fails | In build commands, try `npm install` instead of `npm ci`, or ensure `package-lock.json` is committed. |
 | **SQLSTATE** / database / **database.sqlite** | Add and attach a **MySQL** database (Step 4). Then redeploy. |
 | **npm run build** fails (Vite / Node) | In **Settings** → **General**, set Node to 20 or 22. Redeploy. |
+| **allowScripts** / install-scripts not covered | `package.json` must include `"allowScripts": { "esbuild": true, "tesseract.js": true }` (npm 12+ on Laravel Cloud). Commit, push, redeploy. |
 | **Deploy command failed** (migrate) | Ensure the database is attached. Or run `php artisan migrate --force` from **Commands** after build. |
 | **Table 'documents' already exists** (or other table) | The DB was already migrated (e.g. previous deploy). The app migrations are now idempotent (they skip if the table exists). Commit the change, push, and **Redeploy**. Or run only new migrations from **Commands**: `php artisan migrate --force` (safe to re-run). |
 
