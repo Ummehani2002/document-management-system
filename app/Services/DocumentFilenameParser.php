@@ -1820,6 +1820,11 @@ class DocumentFilenameParser
             return $fromDescriptionOfMaterial;
         }
 
+        $fromContractTitle = self::extractContractTitleField($normalized);
+        if ($fromContractTitle !== '') {
+            return $fromContractTitle;
+        }
+
         // All document types: Subject = Description / Title field on the form.
         $labels = [
             'TITLE\s*/\s*SUBJECT',
@@ -1844,6 +1849,7 @@ class DocumentFilenameParser
             'TITLE\s+OF\s+METHOD\s+STATEMENT',
             'DESCRIPTION\s+OF\s+ACTIVITY',
             'ACTIVITY\s+DESCRIPTION',
+            'CONTRACT\s+TITLE',
             'SUBJECT\s*[:\-]',
             'TITLE\s*[:\-]',
         ];
@@ -2008,6 +2014,40 @@ class DocumentFilenameParser
         }
 
         return '';
+    }
+
+    /**
+     * Material Submittal / cover forms: Contract Title box value.
+     */
+    protected static function extractContractTitleField(string $normalized): string
+    {
+        if (! preg_match(
+            '~CONTRACT\s+TITLE\s*[:\-]?\s*~i',
+            $normalized,
+            $m,
+            PREG_OFFSET_CAPTURE
+        )) {
+            return '';
+        }
+
+        $start = (int) $m[0][1] + strlen($m[0][0]);
+        $chunk = substr($normalized, $start, 1200);
+
+        $fromWindow = self::collectSubjectFromFieldWindow($chunk, [
+            'Contract\s+No',
+            'From\b',
+            'To\b',
+            'Doc\s+Trans\s+No',
+            'Document\s+No',
+            'Unifier\s+Record',
+            'Description\b',
+            'Material\s+Title',
+            'Rev(?:ision)?\b',
+            'Date\b',
+            'Action\s+Required',
+        ]);
+
+        return $fromWindow !== '' && ! self::isJunkSubject($fromWindow) ? $fromWindow : '';
     }
 
     /**

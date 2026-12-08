@@ -68,7 +68,10 @@ Return ONLY valid JSON with these keys:
 {
   "folder": "one folder name from this exact list: {$folderChoices}",
   "reference_no": "Document No / Doc Trans No / REFERENCE NUMBER / IR Ref No / Submittal No / Ref No / MIR No. Never use MAIL NUMBER when REFERENCE NUMBER is present. Never glue Action Required or Contract Title into this value.",
-  "subject": "Value of the Title / Subject / Description field on page 1 (see rules). Never leave blank when that field exists.",
+  "description": "Value of Description / Material Title / Materials for Inspection / Description of Works / Drawing Title (material or works text only). Empty string if missing.",
+  "title": "Value of Title / Subject or Title / Description or Subject line. Empty string if missing.",
+  "contract_title": "Value of Contract Title exactly as printed (join wrapped lines). Example: DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works. Empty string if missing.",
+  "subject": "Best single Subject line (see rules). Must not be empty if description, title, or contract_title has text.",
   "revision_no": "Revision cell value only (example: 0, 00, A, C1). Empty string if missing."
 }
 
@@ -93,24 +96,22 @@ Rules for reference_no:
 - On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
 - On a MATERIAL SUBMITTAL, reference_no MUST be Document No or Doc Trans No only (example: DHE-I-080-PSE-MTS-IRR-018). Never prefix with REQUIRED / Action Required / For Approval. Never append Contract Title or Contract No.
 
-Rules for subject (applies to EVERY document type — store Title / Description / Contract Title in Subject):
-- Subject MUST come from a labeled field on page 1. Read by FIELD NAME, not by guessing from the form header or filename.
-- Look for these labels (same meaning, any casing/spacing): Title / Subject, Title & Description, Title / Description, Title Description, Subject, Description, Material Title, Drawing Title, Method Statement Title, Materials for Inspection, Description of Materials for Inspection, Description of Works to be inspected and /or tested, Description of Works, Contract Title.
-- Prefer the most specific filled value in this order when several exist: Title / Subject (or Title & Description / Title / Description) → Subject → Description / Material Title / Drawing Title / Method Statement Title → Materials for Inspection / Description of Works → Contract Title.
-- Contract Title IS a valid subject source. Example value: "DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works". If Description / Title / Subject is also filled, prefer that; if those are blank, use Contract Title. Never leave subject empty when Contract Title has text.
-- Copy the filled VALUE next to or under that label — one clean line. Join wrapped Contract Title lines into one subject line.
-- NEVER use Contract No alone, Project Name (when a separate Contract Title / Description exists), Client, Contractor, From, To, KEY PLAN, PO Box, phone, website, folder type name, or revision/status text (e.g. "R.00 (B)_Approved as noted") as subject.
-- NEVER use DRAWING NO. table rows as subject on RFI / correspondence (those are references, not Title/Subject).
-- NEVER paste the long body letter ("With reference to the above…", checklist Yes/No rows, Manu/Supplier, Intended Use, Action Required, photo captions) unless no Title/Subject/Description/Contract Title field exists at all.
-- Examples that MUST work the same way on every form:
-  - RFI Title / Subject → "PA13 Zone 1 – Clarification for Type of kerb…"
-  - Material Submittal Description → "Material Submittal for 16 MM Compression fittings 600 series" (else Contract Title if Description is blank)
-  - Material Submittal Contract Title → "DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works"
-  - MIR Materials for Inspection → "Picnic table Round"
-  - Shop Drawing Drawing Title → "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"
-  - Inspection Request Description of Works → "Inspection request for Excavation of Palm tree pits…"
-  - Employer's Instruction Subject / title line → full instruction title including words after Subject
-  - Letter SUBJECT → the letter subject line
+Rules for description / title / contract_title / subject (EVERY document type):
+- Always fill the separate keys when those labels exist on page 1. Read by FIELD NAME.
+- description = Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works (stop before Manu/Supplier, Intended Use, Action Required).
+- title = Title / Subject, Title & Description, Title / Description, or Subject: line.
+- contract_title = Contract Title value only (NOT Contract No). Always fill when the Contract Title box exists.
+- subject = pick the best of those for the DMS Subject column: prefer title, then description, then contract_title. If only Contract Title exists, subject MUST equal contract_title.
+- Never leave subject, description, title, and contract_title all empty when any Title / Description / Contract Title text is visible.
+- NEVER use Contract No alone, Client, Contractor, From, To, KEY PLAN, PO Box, phone, website, folder type name, or revision/status text as subject.
+- NEVER use DRAWING NO. table rows as title/subject on RFI / correspondence.
+- NEVER paste the long body letter ("With reference to the above…", checklist Yes/No rows) into these fields.
+- Examples:
+  - Material Submittal: description="Material Submittal for 16 MM Compression fittings 600 series", contract_title="DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works", subject=description (or contract_title if description blank)
+  - RFI title="PA13 Zone 1 – Clarification for Type of kerb…", subject=title
+  - MIR description="Picnic table Round", subject=description
+  - Shop Drawing description/title="SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"
+  - Letter title/subject = letter SUBJECT line
 PROMPT;
 
         try {
@@ -154,10 +155,15 @@ PROMPT;
             }
 
             $reference = $this->normalizeReference(trim((string) ($parsed['reference_no'] ?? '')));
-            $subject = trim((string) ($parsed['subject'] ?? ''));
-            $subject = preg_replace('/\s+/', ' ', $subject) ?? $subject;
-            $subject = trim($subject);
-            $subject = $this->normalizeSubject($subject);
+            $description = $this->normalizeSubject(trim((string) ($parsed['description'] ?? '')));
+            $title = $this->normalizeSubject(trim((string) ($parsed['title'] ?? '')));
+            $contractTitle = $this->normalizeSubject(trim((string) ($parsed['contract_title'] ?? '')));
+            $subject = $this->pickSubject(
+                $this->normalizeSubject(trim((string) ($parsed['subject'] ?? ''))),
+                $title,
+                $description,
+                $contractTitle
+            );
             $folder = trim((string) ($parsed['folder'] ?? ''));
             $folder = $this->normalizeFolder($folder);
             $revision = $this->normalizeRevision(trim((string) ($parsed['revision_no'] ?? '')));
@@ -170,7 +176,7 @@ PROMPT;
                 return null;
             }
 
-            $ocrText = $this->toOcrText($reference, $subject, $folder, $revision);
+            $ocrText = $this->toOcrText($reference, $subject, $folder, $revision, $contractTitle, $description);
 
             return [
                 'folder' => $folder !== '' ? $folder : '—',
@@ -240,22 +246,59 @@ PROMPT;
     }
 
     /**
-     * Keep the material/query title; strip supplier / intended-use tails.
+     * Keep the material/query/contract title; strip labels and supplier tails.
      */
     protected function normalizeSubject(string $subject): string
     {
         $subject = trim($subject);
-        if ($subject === '' || $subject === '—') {
+        if ($subject === '' || $subject === '—' || strcasecmp($subject, 'null') === 0) {
             return '';
         }
 
+        $subject = preg_replace('/\s+/', ' ', $subject) ?? $subject;
+
+        // Model sometimes returns "Contract Title: …" — keep the value, not wipe it.
         $subject = preg_replace(
-            '/\s*(?:Manu(?:facturer)?\s*\/?\s*Supplier|Intended\s+Use|Action\s+Required|For\s+Approval|Contract\s+Title)\s*:.*$/iu',
+            '/^(?:Contract\s+Title|Title\s*\/\s*Subject|Title\s*&\s*Description|Title\s*\/\s*Description|Title\s+Description|Material\s+Title|Drawing\s+Title|Method\s+Statement\s+Title|Subject|Description)\s*[:\-]\s*/iu',
+            '',
+            $subject
+        ) ?? $subject;
+
+        $subject = preg_replace(
+            '/\s*(?:Manu(?:facturer)?\s*\/?\s*Supplier|Intended\s+Use|Action\s+Required|For\s+Approval)\s*:.*$/iu',
             '',
             $subject
         ) ?? $subject;
 
         return trim($subject, " \t-–:");
+    }
+
+    /**
+     * Prefer Title / Description; fall back to Contract Title so Subject is never blank.
+     */
+    protected function pickSubject(string $subject, string $title, string $description, string $contractTitle): string
+    {
+        foreach ([$subject, $title, $description, $contractTitle] as $candidate) {
+            $candidate = trim($candidate);
+            if ($candidate === '' || $candidate === '—') {
+                continue;
+            }
+            if (preg_match('/Approved\s+as\s+noted|^R\.?\d+(?:\s*\([A-Z]\))?/i', $candidate)) {
+                continue;
+            }
+            if (DocumentFilenameParser::isUnusableSubject($candidate)) {
+                continue;
+            }
+
+            return $candidate;
+        }
+
+        // Contract Title may look code-heavy; still use it before leaving Subject blank.
+        if ($contractTitle !== '' && $contractTitle !== '—') {
+            return $contractTitle;
+        }
+
+        return '';
     }
 
     protected function normalizeRevision(string $revision): string
@@ -276,8 +319,20 @@ PROMPT;
         return '';
     }
 
-    protected function toOcrText(string $reference, string $subject, string $folder = '', string $revision = ''): string
-    {
+    protected function toOcrText(
+        string $reference,
+        string $subject,
+        string $folder = '',
+        string $revision = '',
+        string $contractTitle = '',
+        string $description = ''
+    ): string {
+        if ($subject === '' && $description !== '') {
+            $subject = $description;
+        }
+        if ($subject === '' && $contractTitle !== '') {
+            $subject = $contractTitle;
+        }
         if (strcasecmp($folder, 'Engineers Instruction') === 0) {
             $lines = [
                 'MAIL TYPE',
@@ -324,6 +379,16 @@ PROMPT;
             $lines[] = 'Document No: '.$reference;
             $lines[] = 'Doc Trans No: '.$reference;
         }
+        if ($contractTitle !== '') {
+            $lines[] = 'Contract Title';
+            $lines[] = $contractTitle;
+        }
+        if ($description !== '' && strcasecmp($description, $subject) !== 0) {
+            $lines[] = 'Description';
+            $lines[] = $description;
+            $lines[] = 'Material Title:';
+            $lines[] = $description;
+        }
         if ($subject !== '') {
             $lines[] = 'Title / Subject';
             $lines[] = $subject;
@@ -337,6 +402,10 @@ PROMPT;
             $lines[] = $subject;
             $lines[] = 'Material Description:';
             $lines[] = $subject;
+            if ($contractTitle === '') {
+                $lines[] = 'Contract Title';
+                $lines[] = $subject;
+            }
         }
         if ($revision !== '') {
             $lines[] = 'Rev: '.$revision;
