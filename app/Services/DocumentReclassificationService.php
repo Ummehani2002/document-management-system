@@ -23,6 +23,15 @@ class DocumentReclassificationService
 
             return;
         }
+        // Vision AI already chose the folder — do not overwrite with OCR keywords.
+        if (strcasecmp((string) ($document->meta_source ?? ''), 'ai') === 0) {
+            Log::info('Document reclassification skipped: folder set by AI vision', [
+                'document_id' => $document->id,
+                'document_type' => $document->document_type,
+            ]);
+
+            return;
+        }
         $ocr = trim((string) $document->ocr_text);
         $minConfidence = (float) env('DOC_AUTO_CLASSIFY_MIN_CONFIDENCE', 0.70);
 
@@ -64,10 +73,48 @@ class DocumentReclassificationService
             return;
         }
 
-        if ($newCategory === $document->document_type) {
-            Log::info('Document reclassification skipped: already in target category', [
+        $this->moveToCategory($document, $newCategory, 'ocr');
+    }
+
+    /**
+     * Set document_type and move the stored file into that folder path.
+     * Used by OCR reclassification and by vision AI folder assignment.
+     */
+    public function moveToCategory(Document $document, string $newCategory, string $source = 'auto'): void
+    {
+        $newCategory = trim($newCategory);
+        if ($newCategory === '' || $newCategory === '—' || $newCategory === 'Other') {
+            return;
+        }
+
+        $allowed = DocumentFilenameParser::allDocumentTypes();
+        $matched = null;
+        foreach ($allowed as $type) {
+            if (strcasecmp($type, $newCategory) === 0) {
+                $matched = $type;
+                break;
+            }
+        }
+        if ($matched === null) {
+            Log::info('Document folder move skipped: category not in folder list', [
                 'document_id' => $document->id,
                 'category' => $newCategory,
+                'source' => $source,
+            ]);
+
+            return;
+        }
+        $newCategory = $matched;
+
+        if ($document->folder_locked) {
+            return;
+        }
+
+        if ($newCategory === $document->document_type) {
+            Log::info('Document folder move skipped: already in target category', [
+                'document_id' => $document->id,
+                'category' => $newCategory,
+                'source' => $source,
             ]);
 
             return;
@@ -76,8 +123,8 @@ class DocumentReclassificationService
         $document->loadMissing(['entity', 'project']);
         $entity = $document->entity;
         $project = $document->project;
-        if (!$entity || !$project) {
-            Log::warning('Document reclassification skipped: missing entity/project', [
+        if (! $entity || ! $project) {
+            Log::warning('Document folder move skipped: missing entity/project', [
                 'document_id' => $document->id,
                 'entity_id' => $document->entity_id,
                 'project_id' => $document->project_id,
@@ -88,22 +135,21 @@ class DocumentReclassificationService
 
         $oldPath = (string) $document->file_path;
         if ($oldPath === '') {
-            Log::warning('Document reclassification skipped: empty file_path', [
+            Log::warning('Document folder move skipped: empty file_path', [
                 'document_id' => $document->id,
             ]);
 
             return;
         }
 
-        // Use the same resolver the UI uses so we tolerate eventual consistency / disk
-        // mismatches between the configured default disk and where the file actually lives.
         $location = DocumentLocationResolver::resolve($oldPath);
         if ($location === null || ($location['source'] ?? '') !== 'disk') {
-            Log::warning('Document reclassification skipped: source file not found on a managed disk', [
+            Log::warning('Document folder move skipped: source file not found on a managed disk', [
                 'document_id' => $document->id,
                 'old_path' => $oldPath,
                 'resolved' => $location,
             ]);
+            $document->update(['document_type' => $newCategory]);
 
             return;
         }
@@ -112,12 +158,12 @@ class DocumentReclassificationService
         $oldPath = $location['path'];
 
         $folderPath = 'documents/'
-            . Str::slug($entity->name) . '/'
-            . Str::slug($project->project_number) . '/'
-            . Str::slug($newCategory);
+            .Str::slug($entity->name).'/'
+            .Str::slug($project->project_number).'/'
+            .Str::slug($newCategory);
 
         $storedFileName = DocumentFileVersioning::buildVersionedFilename($document->file_name, $project->id, $newCategory);
-        $newPath = $folderPath . '/' . $storedFileName;
+        $newPath = $folderPath.'/'.$storedFileName;
 
         if ($oldPath === $newPath) {
             $document->update(['document_type' => $newCategory]);
@@ -125,18 +171,17 @@ class DocumentReclassificationService
             return;
         }
 
-        // Avoid overwriting a real file that already lives at the planned path
-        // (buildVersionedFilename only consults DB rows, not actual storage objects).
         $newPath = $this->ensureUniqueStoragePath($disk, $newPath);
         $storedFileName = basename($newPath);
 
         $moveSucceeded = $this->moveOnDisk($disk, $oldPath, $newPath, $folderPath, $document->id);
-        if (!$moveSucceeded) {
-            Log::warning('Document reclassification move failed; updating document_type only', [
+        if (! $moveSucceeded) {
+            Log::warning('Document folder move failed; updating document_type only', [
                 'document_id' => $document->id,
                 'old_path' => $oldPath,
                 'planned_path' => $newPath,
                 'category' => $newCategory,
+                'source' => $source,
             ]);
             $document->update(['document_type' => $newCategory]);
 
@@ -149,10 +194,11 @@ class DocumentReclassificationService
             'file_name' => $storedFileName,
         ]);
 
-        Log::info('Document reclassification succeeded', [
+        Log::info('Document folder move succeeded', [
             'document_id' => $document->id,
             'category' => $newCategory,
             'new_path' => $newPath,
+            'source' => $source,
         ]);
     }
 

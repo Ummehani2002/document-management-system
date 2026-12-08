@@ -80,14 +80,18 @@ class ProcessOCR implements ShouldQueue
                         if (! $this->preserveFolder
                             && ! $fresh->folder_locked
                             && ! empty($fromAi['folder'])) {
-                            $fresh->document_type = $fromAi['folder'];
-                            $fresh->save();
+                            app(DocumentReclassificationService::class)->moveToCategory(
+                                $fresh->fresh(),
+                                (string) $fromAi['folder'],
+                                'ai'
+                            );
                         }
                         $visionApplied = true;
                         \Log::info('ProcessOCR vision page-1 applied', [
                             'document_id' => $document->id,
                             'reference_no' => $fromAi['reference_no'] ?? null,
                             'subject' => mb_substr((string) ($fromAi['subject'] ?? ''), 0, 120),
+                            'folder' => $fromAi['folder'] ?? null,
                         ]);
                     } else {
                         \Log::warning('ProcessOCR vision failed; skipping OCR meta overwrite', [
@@ -153,6 +157,16 @@ class ProcessOCR implements ShouldQueue
                 \Log::info('ProcessOCR skipped folder reclassification (manual upload folder locked)', [
                     'document_id' => $document->id,
                     'document_type' => $document->document_type,
+                ]);
+
+                return;
+            }
+
+            // AI already chose and moved the folder — do not let OCR reclassify over it.
+            if ($visionApplied || strcasecmp((string) ($document->fresh()->meta_source ?? ''), 'ai') === 0) {
+                \Log::info('ProcessOCR skipped OCR folder reclassification (AI folder locked)', [
+                    'document_id' => $document->id,
+                    'document_type' => $document->fresh()->document_type,
                 ]);
 
                 return;
