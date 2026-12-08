@@ -1028,6 +1028,7 @@ class DocumentFilenameParser
                 '/(?:^|\n)\s*SUBMITTAL\s*(?:NO\.?|NUMBER)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*SUBMITTAL\s*(?:NR|NO|NUMBER)\.?\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*MIR\s*NO\.?\s*[:\-]?\s*(.{0,220})/is',
+                '/(?:^|\n)\s*NCR\s*REF(?:ERENCE)?\s*(?:NO\.?|NUMBER|#)?\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*DOC(?:UMENT)?\s*TRANS(?:\.|MITTAL)?\s*NO\.?\s*[:\-]?\s*(.{0,220})/is',
             ];
             foreach ($referencePatterns as $re) {
@@ -1095,11 +1096,16 @@ class DocumentFilenameParser
             '/METHOD\s*STATEMENT|MATERIAL\s*SUBMITTAL|(?:^|[-_\/])(?:MST|MSS|MOS|MTS|MET|MEST|MAT|MAR)(?:[-_\/]|$)/u',
             $upperStem
         );
+        $filenameHasNcrRegister = (bool) preg_match(
+            '/(?:^|[-_\/])NCR(?:[-_\/]|$)|NON[\s\-]*CONFORMANCE/u',
+            $upperStem
+        );
         $filenameHasDrawingRegister = (bool) preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/u', $upperStem);
         $filenameMayFillGaps = $ocr === ''
             || $filenameHasSubmittalRegister
+            || $filenameHasNcrRegister
             || (bool) preg_match('/\bsoft\s+copy\b|\bsignature\s+and\b|\bcopies?\s+no\.?\b/i', $ocr);
-        $filenameMayCorrectRef = $filenameMayFillGaps || $filenameHasDrawingRegister;
+        $filenameMayCorrectRef = $filenameMayFillGaps || $filenameHasDrawingRegister || $filenameHasNcrRegister;
         if (self::looksLikeFormReference($filenameReference)
             && self::shouldPreferFilenameRegister(
                 $referenceNo,
@@ -1114,19 +1120,20 @@ class DocumentFilenameParser
             $referenceNo = $filenameReference;
         }
 
+        // Always use a descriptive filename title when page Subject is blank/junk
+        // (e.g. NCR "JH-…-0001 Pouring substandard…pdf" and Project header was misread).
         if (($pageSubjectMissing || self::subjectLooksLikeVendorChrome($subject))
-            && ($filenameMayFillGaps || ($filenameHasDrawingRegister && $pageSubjectMissing))
             && $filenameSubject !== ''
-            && ! self::isJunkSubject($filenameSubject)) {
+            && ! self::isJunkSubject($filenameSubject)
+            && self::looksLikeDescriptiveSubject($filenameSubject)) {
             $subject = $filenameSubject;
         }
 
         $subject = self::cleanDisplayedSubject($subject === '—' ? '' : $subject, $fileName);
         if (($subject === '' || self::isJunkSubject($subject) || self::subjectLooksLikeVendorChrome($subject))
-            && ($filenameMayFillGaps || ($filenameHasDrawingRegister && $pageSubjectMissing))
             && $filenameSubject !== '') {
             $fromFile = self::cleanDisplayedSubject($filenameSubject, $fileName);
-            if ($fromFile !== '' && ! self::isJunkSubject($fromFile)) {
+            if ($fromFile !== '' && ! self::isJunkSubject($fromFile) && self::looksLikeDescriptiveSubject($fromFile)) {
                 $subject = $fromFile;
             }
         }

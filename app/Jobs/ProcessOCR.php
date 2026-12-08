@@ -114,20 +114,22 @@ class ProcessOCR implements ShouldQueue
                         ];
                     }
 
-                    // Fill blank/wrong Subject from Title/Subject or Description text on page 1.
+                    // Fill blank/wrong Subject from Title/Subject, Description, or filename title.
                     $aiSubject = trim((string) ($ai['subject'] ?? ''));
                     $subjectUnusable = $aiSubject === '' || $aiSubject === '—'
                         || \App\Services\DocumentFilenameParser::isUnusableSubject($aiSubject);
-                    if ($subjectUnusable && $pageText !== '') {
+                    if ($subjectUnusable) {
                         $fromText = \App\Services\DocumentFilenameParser::extractReferenceAndSubject(
-                            $pageText,
+                            $pageText !== '' ? $pageText : null,
                             (string) $document->file_name
                         );
                         $textSubject = trim((string) ($fromText['subject'] ?? ''));
                         if ($textSubject !== '' && $textSubject !== '—'
                             && ! \App\Services\DocumentFilenameParser::isUnusableSubject($textSubject)) {
                             $ai['subject'] = $textSubject;
-                            $ai['ocr_text'] = trim((string) ($ai['ocr_text'] ?? '')."\n".$pageText);
+                            if ($pageText !== '') {
+                                $ai['ocr_text'] = trim((string) ($ai['ocr_text'] ?? '')."\n".$pageText);
+                            }
                         }
                     }
 
