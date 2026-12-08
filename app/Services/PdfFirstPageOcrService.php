@@ -116,7 +116,8 @@ class PdfFirstPageOcrService
 
         try {
             $imageBase = $tempDir.DIRECTORY_SEPARATOR.'page';
-            $png = $this->renderPageToPng($pdfPath, $tempDir, $imageBase, 1);
+            // Low DPI for Cloud memory; vision still reads form fields at detail:high.
+            $png = $this->renderPageToPng($pdfPath, $tempDir, $imageBase, 1, 110);
             if ($png === null || ! is_file($png)) {
                 $jpegs = $this->extractEmbeddedJpegs($pdfPath, $tempDir, 1);
                 $png = $jpegs[0] ?? null;
@@ -125,12 +126,14 @@ class PdfFirstPageOcrService
                 return null;
             }
 
-            $bytes = file_get_contents($png);
+            $compressed = $this->compressImageForVision($png, $tempDir.DIRECTORY_SEPARATOR.'vision.jpg');
+            $path = $compressed ?? $png;
+            $bytes = file_get_contents($path);
             if ($bytes === false || $bytes === '') {
                 return null;
             }
 
-            $mime = str_ends_with(strtolower($png), '.jpg') || str_ends_with(strtolower($png), '.jpeg')
+            $mime = str_ends_with(strtolower($path), '.jpg') || str_ends_with(strtolower($path), '.jpeg')
                 ? 'image/jpeg'
                 : 'image/png';
 
@@ -148,6 +151,66 @@ class PdfFirstPageOcrService
             }
             @rmdir($tempDir);
         }
+    }
+
+    /**
+     * Downscale/JPEG-compress a page image so vision payloads fit small Cloud instances.
+     */
+    protected function compressImageForVision(string $sourcePath, string $destJpeg): ?string
+    {
+        $maxEdge = 1280;
+        $quality = 72;
+
+        if (class_exists(\Imagick::class)) {
+            try {
+                $im = new \Imagick($sourcePath);
+                $im->setImageBackgroundColor('white');
+                if (method_exists($im, 'mergeImageLayers')) {
+                    $im = $im->mergeImageLayers(\Imagick::LAYERMETHOD_FLATTEN);
+                }
+                $w = $im->getImageWidth();
+                $h = $im->getImageHeight();
+                if ($w > $maxEdge || $h > $maxEdge) {
+                    $im->thumbnailImage($maxEdge, $maxEdge, true);
+                }
+                $im->setImageFormat('jpeg');
+                $im->setImageCompressionQuality($quality);
+                $im->writeImage($destJpeg);
+                $im->clear();
+                $im->destroy();
+
+                return is_file($destJpeg) ? $destJpeg : null;
+            } catch (\Throwable $e) {
+                \Log::debug('PdfOcr: vision compress Imagick failed', ['error' => $e->getMessage()]);
+            }
+        }
+
+        if (function_exists('imagecreatefromstring')) {
+            $raw = @file_get_contents($sourcePath);
+            if ($raw === false || $raw === '') {
+                return null;
+            }
+            $src = @imagecreatefromstring($raw);
+            if ($src === false) {
+                return null;
+            }
+            $w = imagesx($src);
+            $h = imagesy($src);
+            $scale = min(1, $maxEdge / max($w, $h, 1));
+            $nw = max(1, (int) round($w * $scale));
+            $nh = max(1, (int) round($h * $scale));
+            $dst = imagecreatetruecolor($nw, $nh);
+            $white = imagecolorallocate($dst, 255, 255, 255);
+            imagefilledrectangle($dst, 0, 0, $nw, $nh, $white);
+            imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            $ok = imagejpeg($dst, $destJpeg, $quality);
+            imagedestroy($src);
+            imagedestroy($dst);
+
+            return $ok && is_file($destJpeg) ? $destJpeg : null;
+        }
+
+        return null;
     }
 
     public function extractFirstPageText(string $pdfPath): string
@@ -522,20 +585,24 @@ class PdfFirstPageOcrService
         return mb_substr($text, 0, $max);
     }
 
-    protected function renderPageToPng(string $pdfPath, string $tempDir, string $imagePath, int $page): ?string
+    protected function renderPageToPng(string $pdfPath, string $tempDir, string $imagePath, int $page, int $dpi = 160): ?string
     {
         $page = max(1, $page);
+        $dpi = max(72, min(200, $dpi));
 
         $pdftoppm = $this->binary('pdftoppm', 'OCR_PDFTOPPM_BINARY', 'pdftoppm_binary');
         if ($pdftoppm) {
             $process = new Process([
-                $pdftoppm, '-png', '-f', (string) $page, '-l', (string) $page, '-r', '200',
+                $pdftoppm, '-jpeg', '-f', (string) $page, '-l', (string) $page, '-r', (string) $dpi,
                 $pdfPath, $imagePath,
             ]);
             $process->setTimeout(60);
             $process->run();
             if ($process->isSuccessful()) {
                 foreach ([
+                    $imagePath.'-'.$page.'.jpg',
+                    $imagePath.'-'.sprintf('%02d', $page).'.jpg',
+                    $imagePath.'-'.$page.'.jpeg',
                     $imagePath.'-'.$page.'.png',
                     $imagePath.'-'.sprintf('%02d', $page).'.png',
                 ] as $png) {
@@ -543,7 +610,7 @@ class PdfFirstPageOcrService
                         return $png;
                     }
                 }
-                $found = glob($tempDir.'/*.png');
+                $found = array_merge(glob($tempDir.'/*.jpg') ?: [], glob($tempDir.'/*.png') ?: []);
                 if (! empty($found[0])) {
                     return $found[0];
                 }
@@ -552,11 +619,16 @@ class PdfFirstPageOcrService
 
         if (class_exists(\Imagick::class)) {
             try {
-                $png = $tempDir.'/imagick-'.$page.'.png';
+                $png = $tempDir.'/imagick-'.$page.'.jpg';
                 $im = new \Imagick();
-                $im->setResolution(160, 160);
+                $im->setResolution($dpi, $dpi);
                 $im->readImage($pdfPath.'['.($page - 1).']');
-                $im->setImageFormat('png');
+                $im->setImageBackgroundColor('white');
+                if (method_exists($im, 'mergeImageLayers')) {
+                    $im = $im->mergeImageLayers(\Imagick::LAYERMETHOD_FLATTEN);
+                }
+                $im->setImageFormat('jpeg');
+                $im->setImageCompressionQuality(75);
                 $im->writeImage($png);
                 $im->clear();
                 $im->destroy();
@@ -573,8 +645,13 @@ class PdfFirstPageOcrService
             if (! $bin) {
                 continue;
             }
-            $png = $tempDir.'/magick-'.$page.'.png';
-            $process = new Process([$bin, $pdfPath.'['.($page - 1).']', '-density', '160', $png]);
+            $png = $tempDir.'/magick-'.$page.'.jpg';
+            $process = new Process([
+                $bin, $pdfPath.'['.($page - 1).']',
+                '-density', (string) $dpi,
+                '-quality', '75',
+                $png,
+            ]);
             $process->setTimeout(60);
             $process->run();
             if ($process->isSuccessful() && is_file($png)) {

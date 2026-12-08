@@ -40,7 +40,8 @@ class ProcessOCR implements ShouldQueue
      */
     public function handle(): void
     {
-        @ini_set('memory_limit', '1024M');
+        // Keep under small Laravel Cloud instance RAM (1024M here OOMs the whole cluster).
+        @ini_set('memory_limit', '384M');
 
         $document = Document::find($this->documentId);
 
@@ -62,12 +63,31 @@ class ProcessOCR implements ShouldQueue
                 if ($ext === '') {
                     $ext = 'tmp';
                 }
+                $size = (int) Storage::disk($disk)->size($document->file_path);
                 $tempPath = tempnam(sys_get_temp_dir(), 'dms_ocr_').'.'.$ext;
-                file_put_contents($tempPath, Storage::disk($disk)->get($document->file_path));
+                $stream = Storage::disk($disk)->readStream($document->file_path);
+                if ($stream === false) {
+                    return;
+                }
+                $out = fopen($tempPath, 'wb');
+                if ($out === false) {
+                    if (is_resource($stream)) {
+                        fclose($stream);
+                    }
+
+                    return;
+                }
+                stream_copy_to_stream($stream, $out);
+                fclose($out);
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
 
                 $visionApplied = false;
                 $vision = app(FormFieldVisionExtractor::class);
                 $useVision = $ext === 'pdf'
+                    && $size > 0
+                    && $size <= 20 * 1024 * 1024
                     && ! $document->metaIsManuallyReviewed()
                     && $vision->enabled()
                     && is_file($tempPath);

@@ -222,6 +222,48 @@ class DocumentFileVersioning
     }
 
     /**
+     * Count version-family size only for documents shown on the current page (cheap).
+     *
+     * @param  iterable<int, object>  $pageDocuments
+     * @return array<string, int>
+     */
+    public static function familyCountsForDocuments(iterable $pageDocuments): array
+    {
+        $wanted = [];
+        $projectIds = [];
+        foreach ($pageDocuments as $document) {
+            $projectId = (int) ($document->project_id ?? 0);
+            $fileName = (string) ($document->file_name ?? '');
+            if ($projectId <= 0 || $fileName === '') {
+                continue;
+            }
+            $familyKey = $projectId.'|'.self::logicalFamilyKey($fileName);
+            $wanted[$familyKey] = true;
+            $projectIds[$projectId] = true;
+        }
+        if ($wanted === []) {
+            return [];
+        }
+
+        $counts = [];
+        Document::query()
+            ->whereIn('project_id', array_keys($projectIds))
+            ->select(['id', 'file_name', 'project_id'])
+            ->orderBy('id')
+            ->chunkById(1000, function ($documents) use (&$counts, $wanted) {
+                foreach ($documents as $document) {
+                    $familyKey = ((int) $document->project_id).'|'.self::logicalFamilyKey((string) $document->file_name);
+                    if (! isset($wanted[$familyKey])) {
+                        continue;
+                    }
+                    $counts[$familyKey] = ($counts[$familyKey] ?? 0) + 1;
+                }
+            });
+
+        return $counts;
+    }
+
+    /**
      * Build a filename that ranks above every document in the same version family.
      */
     public static function buildPromotedLatestFilename(string $currentFileName, iterable $familyDocuments): string

@@ -821,9 +821,7 @@ class DocumentController extends Controller
                 ->paginate(10)
                 ->withQueryString();
             $collection = $documents->getCollection();
-            $familyCounts = DocumentFileVersioning::familyCountsForProjects(
-                $collection->pluck('project_id')->all()
-            );
+            $familyCounts = DocumentFileVersioning::familyCountsForDocuments($collection);
             $missingModifierIds = $collection
                 ->filter(fn (Document $document) => $document->modified_by_user_id === null)
                 ->pluck('id');
