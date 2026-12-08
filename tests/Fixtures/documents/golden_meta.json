@@ -1,0 +1,85 @@
+[
+  {
+    "id": "ehld-shade-structure-sheet-02",
+    "file_name": "EHLD-PSE-SD-HL-SST-002.pdf",
+    "ocr": "SHOP DRAWING\nPROJECT : EDEN HILLS LUXURY VILLAS DEVELOPMENT, UNITED ARAB EMIRATES\nUrban Design & Landscape Architecture FZ-LLC\nPO Box : 123868 Dubai, U.A.E.\nKEY PLAN: MAIN\nDRAWING TITLE\nSHADE STRUCTURE LAYOUT (SHEET 02 OF 02)\nComputer File Reference Number\nEHLD-PSE-SD-HL-SST-001 & 002.DWG\nDocument No: EHLD-PSE-SD-HL-SST-MP-001\nDrawing Number\nEHLD-PSE-SD-HL-SST-002",
+    "expected": {
+      "folder": "Shop Drawing",
+      "reference_no": "EHLD-PSE-SD-HL-SST-002",
+      "subject": "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"
+    }
+  },
+  {
+    "id": "tvd-upvc-material-submittal",
+    "file_name": "TVD-8674-WIM-PAR-MS-MEP-001 R00 Material Submittal for uPVC Pipes & Fitting AN.pdf",
+    "ocr": "MATERIAL SUBMITTAL\nMaterial Title: Material Submittal for uPVC Pipes & Fittings\nRef No: TVD-8674-WIM-PAR-MS-ME\nCatalogue Ref: 22-6527-INS-NH08-LA-SPN-00001",
+    "expected": {
+      "folder": "Material Submittal",
+      "reference_no": "TVD-8674-WIM-PAR-MS-MEP-001",
+      "subject": "Material Submittal for uPVC Pipes & Fittings",
+      "revision_no": "00"
+    }
+  },
+  {
+    "id": "jh-lsc-pavcrete",
+    "file_name": "JH-LSC-MAT-HLS-PSC-PAR-0134_01_B.pdf",
+    "ocr": "MATERIAL SUBMITTAL\nTitle / Subject: Pavcrete\nRef: JH-LSC-MAT-HLS-PSC-P02",
+    "expected": {
+      "folder": "Material Submittal",
+      "reference_no": "JH-LSC-MAT-HLS-PSC-PAR-0134",
+      "subject": "Pavcrete",
+      "revision_no": "01"
+    }
+  },
+  {
+    "id": "3501b-streetbond-graphic-paving",
+    "file_name": "3501B-MAR-L-026 R1_B_20260213 - PT-03 Graphic Paving. In-situ Concrete (STREETBOND SB120).pdf",
+    "ocr": "MATERIAL SUBMITTAL\nSubject: PT-03 Graphic Paving\nSTREETBOND SB120 GAF TANSEEQ PROJECTS L.L.C MATERIAL SUBMITTAL",
+    "expected": {
+      "folder": "Material Submittal",
+      "reference_no": "3501B-MAR-L-026",
+      "subject": "PT-03 Graphic Paving. In-situ Concrete (STREETBOND SB120)",
+      "revision_no": "01"
+    }
+  },
+  {
+    "id": "wooden-decking-blank-page",
+    "file_name": "CMO-PSP-DS21-MAT-000041_04_B - Wooden Decking Paving - Copy.pdf",
+    "ocr": "MATERIAL SUBMITTAL\nType of Submittal MAT\n",
+    "expected": {
+      "folder": "Material Submittal",
+      "reference_no": "CMO-PSP-DS21-MAT-000041",
+      "subject": "Wooden Decking Paving",
+      "revision_no": "04"
+    }
+  },
+  {
+    "id": "method-statement-hardscape",
+    "file_name": "C1-C2-CSC-EXLN-MST-001-R01 A_Method statement of hard Landscape works-.pdf",
+    "ocr": "Copies No. 01 Method Statement for Hard Landscape Works Soft Copy Signature Signature and",
+    "expected": {
+      "folder": "Method Statement",
+      "reference_no": "C1-C2-CSC-EXLN-MST-001",
+      "subject": "Method statement of hard Landscape works",
+      "revision_no": "01"
+    }
+  },
+  {
+    "id": "monthly-progress-not-transmittal",
+    "file_name": "Monthly Progress Report - March 2026.pdf",
+    "ocr": "MONTHLY PROGRESS REPORT\nProject: Creek Beach\nPeriod: March 2026\nDocument Transmittal cover sheet attached\nBOQ summary enclosed",
+    "expected": {
+      "folder": "Monthly Report"
+    }
+  },
+  {
+    "id": "correspondence-letter-not-material",
+    "file_name": "UNEC-PROSCAPE-LTR-0072.pdf",
+    "ocr": "DATE: 01-Mar-2026\nREFERENCE: UNEC/33408341/PROSCAPE/2025/0072\nFROM: Proscape\nTO: Engineer\nSUBJECT: Submission of material samples for review\nDear Sir,\nPlease find enclosed the material samples.",
+    "expected": {
+      "folder": "Incoming Or Outgoing Letter",
+      "reference_no": "UNEC/33408341/PROSCAPE/2025/0072",
+      "subject": "Submission of material samples for review"
+    }
+  }
+]

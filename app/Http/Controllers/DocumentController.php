@@ -562,6 +562,7 @@ class DocumentController extends Controller
         $filterSubject = trim((string) $request->input('filter_subject', ''));
         $filterFolder = trim((string) $request->input('filter_folder', ''));
         $filterProject = trim((string) $request->input('filter_project', ''));
+        $needsReviewOnly = $request->boolean('needs_review');
         $fromSidebar = (bool) $request->boolean('from_sidebar');
         $folderTree = DocumentFilenameParser::sidebarFolderTree();
         $needsProjectSelection = $fromSidebar
@@ -578,7 +579,8 @@ class DocumentController extends Controller
             || $discipline !== ''
             || $documentType !== ''
             || $mainFolder !== ''
-            || $hasColumnFilters;
+            || $hasColumnFilters
+            || $needsReviewOnly;
         // Keep aliases tight so browsing one folder does not pull unrelated types.
         $documentTypeAliases = [
             'Method Statement' => ['Method Statement', 'Method Submittal'],
@@ -777,6 +779,9 @@ class DocumentController extends Controller
                         ->orWhereRaw('LOWER(project_name) LIKE LOWER(?)', [$like]);
                 });
             }
+            if ($needsReviewOnly) {
+                $query->where('needs_review', true);
+            }
 
             $latestIds = DocumentFileVersioning::pickLatestDocumentIds(
                 (clone $query)->get(['id', 'file_name', 'project_id'])
@@ -828,6 +833,13 @@ class DocumentController extends Controller
         $documentsWithoutOcr = Document::where(function ($q) {
             $q->whereNull('ocr_text')->orWhere('ocr_text', '');
         })->count();
+        $needsReviewCountQuery = Document::query()->where('needs_review', true);
+        $this->access->scopeAccessible($needsReviewCountQuery, $user);
+        if ($currentEntityId !== null) {
+            $needsReviewCountQuery->where('entity_id', $currentEntityId);
+        }
+        $needsReviewCount = $needsReviewCountQuery->count();
+        $allDocumentTypes = DocumentFilenameParser::allDocumentTypes();
 
         $bulkEntities = Entity::query()->orderBy('name');
         $bulkProjects = Project::query()->orderBy('project_number');
@@ -847,8 +859,42 @@ class DocumentController extends Controller
             'documents', 'keyword', 'projects', 'entities',
             'disciplines', 'documentTypes', 'totalDocuments', 'documentsWithoutOcr',
             'fromSidebar', 'needsProjectSelection', 'currentEntityId', 'entityId',
-            'bulkEntities', 'bulkProjects'
+            'bulkEntities', 'bulkProjects', 'needsReviewCount', 'needsReviewOnly',
+            'allDocumentTypes'
         ));
+    }
+
+    /**
+     * Confirm or correct reference / revision / subject / folder after upload.
+     */
+    public function updateMeta(Request $request, int $id)
+    {
+        $document = Document::find($id);
+        $this->authorizeDocument($document);
+
+        $allowedTypes = DocumentFilenameParser::allDocumentTypes();
+        $data = $request->validate([
+            'reference_no' => ['nullable', 'string', 'max:255'],
+            'revision_no' => ['nullable', 'string', 'max:16'],
+            'subject' => ['nullable', 'string', 'max:1000'],
+            'document_type' => ['nullable', 'string', Rule::in($allowedTypes)],
+        ]);
+
+        $saved = app(DocumentMetaService::class)->applyManualMeta(
+            $document,
+            $data,
+            Auth::id()
+        );
+
+        return response()->json([
+            'ok' => true,
+            'reference_no' => $saved['reference_no'],
+            'revision_no' => $saved['revision_no'],
+            'subject' => $saved['subject'],
+            'document_type' => $saved['document_type'],
+            'display_folder' => $document->fresh()->display_folder,
+            'needs_review' => false,
+        ]);
     }
 
     public function edit(Request $request, int $id)

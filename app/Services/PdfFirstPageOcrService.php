@@ -98,6 +98,58 @@ class PdfFirstPageOcrService
     /**
      * Extract text from the first page of the PDF at $pdfPath (local file path).
      */
+    /**
+     * Render page 1 to a PNG/JPEG payload for vision extraction.
+     *
+     * @return array{base64:string, mime:string}|null
+     */
+    public function firstPageImageBase64(string $pdfPath): ?array
+    {
+        if (! is_file($pdfPath)) {
+            return null;
+        }
+
+        $tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms_page_'.bin2hex(random_bytes(4));
+        if (! @mkdir($tempDir) && ! is_dir($tempDir)) {
+            return null;
+        }
+
+        try {
+            $imageBase = $tempDir.DIRECTORY_SEPARATOR.'page';
+            $png = $this->renderPageToPng($pdfPath, $tempDir, $imageBase, 1);
+            if ($png === null || ! is_file($png)) {
+                $jpegs = $this->extractEmbeddedJpegs($pdfPath, $tempDir, 1);
+                $png = $jpegs[0] ?? null;
+            }
+            if ($png === null || ! is_file($png)) {
+                return null;
+            }
+
+            $bytes = file_get_contents($png);
+            if ($bytes === false || $bytes === '') {
+                return null;
+            }
+
+            $mime = str_ends_with(strtolower($png), '.jpg') || str_ends_with(strtolower($png), '.jpeg')
+                ? 'image/jpeg'
+                : 'image/png';
+
+            return [
+                'base64' => base64_encode($bytes),
+                'mime' => $mime,
+            ];
+        } catch (\Throwable $e) {
+            \Log::debug('PdfOcr: firstPageImageBase64 failed', ['error' => $e->getMessage()]);
+
+            return null;
+        } finally {
+            foreach (glob($tempDir.DIRECTORY_SEPARATOR.'*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($tempDir);
+        }
+    }
+
     public function extractFirstPageText(string $pdfPath): string
     {
         $text = $this->extractWithPdftotext($pdfPath);

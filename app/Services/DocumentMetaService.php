@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Document;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
@@ -11,13 +12,23 @@ use Illuminate\Support\Facades\Storage;
  */
 class DocumentMetaService
 {
+    public const REVIEW_MIN_CONFIDENCE = 0.75;
+
     /**
-     * @return array{reference_no:string, subject:string}
+     * @return array{reference_no:string, subject:string, revision_no?:string}
      */
     public static function displayFor(Document $document): array
     {
         $storedRef = self::normalizeStored((string) ($document->reference_no ?? ''));
         $storedSubject = self::normalizeStored((string) ($document->subject ?? ''));
+
+        if ($document->metaIsManuallyReviewed()) {
+            return [
+                'reference_no' => $storedRef ?? '—',
+                'revision_no' => self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—',
+                'subject' => $storedSubject ?? '—',
+            ];
+        }
 
         try {
             self::rereadEmployerInstructionPage($document);
@@ -64,7 +75,7 @@ class DocumentMetaService
      */
     private static function rereadEmployerInstructionPage(Document $document): void
     {
-        if ($document->folder_locked || ! $document->exists) {
+        if ($document->folder_locked || ! $document->exists || $document->metaIsManuallyReviewed()) {
             return;
         }
         if (! preg_match('/\.pdf$/i', (string) $document->file_name)) {
@@ -144,7 +155,7 @@ class DocumentMetaService
      */
     private static function repairStoredFolder(Document $document): void
     {
-        if ($document->folder_locked || ! $document->exists) {
+        if ($document->folder_locked || ! $document->exists || $document->metaIsManuallyReviewed()) {
             return;
         }
 
@@ -175,13 +186,15 @@ class DocumentMetaService
 
     /**
      * Fix a bad stored subject, and lengthen a short reference from the filename.
-     * Full OCR is read only when the stored subject is unusable, so a normal
-     * search row does not re-parse the document text.
      *
      * @return array{0: ?string, 1: ?string}
      */
     private static function repairStoredMeta(Document $document, ?string $storedRef, ?string $storedSubject): array
     {
+        if ($document->metaIsManuallyReviewed()) {
+            return [$storedRef, $storedSubject];
+        }
+
         $dirty = false;
         if ($storedSubject !== null) {
             $trimmedSubject = self::normalizeStored(DocumentFilenameParser::cleanDisplayedSubject(
@@ -203,10 +216,10 @@ class DocumentMetaService
         $subjectNeedsRepair = $storedSubject !== null && DocumentFilenameParser::isUnusableSubject($storedSubject);
         $fileName = (string) $document->file_name;
 
+        // Re-parse page + filename for non-reviewed rows so truncated / sibling /
+        // Subject-* codes and junk title-block subjects are corrected on list view.
         $pageText = trim((string) $document->ocr_text);
         if ($pageText !== '') {
-            // Pass the real filename so truncated / sibling / Subject-* OCR refs
-            // are corrected the same way as on upload.
             $fromPage = DocumentFilenameParser::extractReferenceAndSubject($pageText, $fileName);
             $pageRef = self::normalizeStored((string) ($fromPage['reference_no'] ?? ''));
             $pageSubject = self::normalizeStored((string) ($fromPage['subject'] ?? ''));
@@ -253,6 +266,7 @@ class DocumentMetaService
         if ($dirty && $document->exists) {
             try {
                 $document->save();
+                self::applyConfidenceFlags($document);
             } catch (\Throwable $e) {
                 self::reportQuietly($e);
             }
@@ -263,6 +277,10 @@ class DocumentMetaService
 
     private static function rememberRevision(Document $document, ?string $reference): string
     {
+        if ($document->metaIsManuallyReviewed()) {
+            return self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—';
+        }
+
         $detected = DocumentFilenameParser::revisionNumber(
             $document->ocr_text,
             (string) $document->file_name,
@@ -285,7 +303,7 @@ class DocumentMetaService
      * Parse OCR/filename and save Reference + Subject onto the document.
      *
      * @param  array{reference_no?:string, subject?:string}|null  $preferred
-     * @return array{reference_no:string, subject:string}
+     * @return array{reference_no:string, subject:string, revision_no:string, meta_confidence:float, needs_review:bool}
      */
     public function syncFromText(
         Document $document,
@@ -293,6 +311,16 @@ class DocumentMetaService
         ?array $preferred = null,
         string $source = 'ocr'
     ): array {
+        if ($document->metaIsManuallyReviewed() && $source !== 'manual') {
+            return [
+                'reference_no' => self::normalizeStored((string) ($document->reference_no ?? '')) ?? '—',
+                'revision_no' => self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—',
+                'subject' => self::normalizeStored((string) ($document->subject ?? '')) ?? '—',
+                'meta_confidence' => (float) ($document->meta_confidence ?? 1.0),
+                'needs_review' => (bool) $document->needs_review,
+            ];
+        }
+
         $text = $ocrText !== null ? $ocrText : $document->ocr_text;
         $parsed = DocumentFilenameParser::extractReferenceAndSubject(
             $text,
@@ -329,12 +357,30 @@ class DocumentMetaService
             $normalized = trim((string) $ocrText);
             $document->ocr_text = $normalized !== '' ? $normalized : $document->ocr_text;
         }
+
+        $confidence = self::scoreMetaConfidence(
+            $document,
+            $reference,
+            $subject,
+            (string) ($document->ocr_text ?? $text ?? '')
+        );
+        $threshold = (float) config('dms.meta_review_min_confidence', self::REVIEW_MIN_CONFIDENCE);
+        $document->meta_confidence = round($confidence, 3);
+        $document->needs_review = $confidence < $threshold
+            || $reference === '—'
+            || $subject === '—';
+        if ($document->needs_review) {
+            $document->meta_reviewed_at = null;
+            $document->meta_reviewed_by = null;
+        }
         $document->save();
 
         return [
             'reference_no' => $reference,
             'revision_no' => $revision ?? (self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—'),
             'subject' => $subject,
+            'meta_confidence' => (float) $document->meta_confidence,
+            'needs_review' => (bool) $document->needs_review,
         ];
     }
 
@@ -342,10 +388,20 @@ class DocumentMetaService
      * Apply AI vision result (preferred) then fill gaps from OCR/filename parse.
      *
      * @param  array{reference_no?:string, subject?:string, ocr_text?:string, folder?:string}  $ai
-     * @return array{reference_no:string, subject:string, folder:?string}
+     * @return array{reference_no:string, subject:string, folder:?string, meta_confidence?:float, needs_review?:bool}
      */
     public function syncFromAiResult(Document $document, array $ai): array
     {
+        if ($document->metaIsManuallyReviewed()) {
+            return [
+                'reference_no' => self::normalizeStored((string) ($document->reference_no ?? '')) ?? '—',
+                'subject' => self::normalizeStored((string) ($document->subject ?? '')) ?? '—',
+                'folder' => null,
+                'meta_confidence' => (float) ($document->meta_confidence ?? 1.0),
+                'needs_review' => (bool) $document->needs_review,
+            ];
+        }
+
         $ocrText = isset($ai['ocr_text']) ? trim((string) $ai['ocr_text']) : null;
         if ($ocrText !== null && $ocrText !== '') {
             $existing = trim((string) ($document->ocr_text ?? ''));
@@ -365,7 +421,155 @@ class DocumentMetaService
             'reference_no' => $meta['reference_no'],
             'subject' => $meta['subject'],
             'folder' => $folder !== '' && $folder !== '—' ? $folder : null,
+            'meta_confidence' => $meta['meta_confidence'],
+            'needs_review' => $meta['needs_review'],
         ];
+    }
+
+    /**
+     * Persist a human correction and clear the review flag.
+     *
+     * @param  array{reference_no?:string, revision_no?:string, subject?:string, document_type?:string}  $fields
+     * @return array{reference_no:string, revision_no:string, subject:string, document_type:string}
+     */
+    public function applyManualMeta(Document $document, array $fields, ?int $userId = null): array
+    {
+        $reference = trim((string) ($fields['reference_no'] ?? $document->reference_no ?? ''));
+        $revision = trim((string) ($fields['revision_no'] ?? $document->revision_no ?? ''));
+        $subject = trim((string) ($fields['subject'] ?? $document->subject ?? ''));
+        $folder = trim((string) ($fields['document_type'] ?? $document->document_type ?? ''));
+
+        if ($reference === '' || $reference === '—') {
+            $document->reference_no = null;
+        } else {
+            $document->reference_no = mb_substr($reference, 0, 255);
+        }
+        if ($revision === '' || $revision === '—') {
+            $document->revision_no = null;
+        } else {
+            $document->revision_no = mb_substr($revision, 0, 16);
+        }
+        if ($subject === '' || $subject === '—') {
+            $document->subject = null;
+        } else {
+            $document->subject = mb_substr($subject, 0, 1000);
+        }
+        if ($folder !== '' && ! $document->folder_locked) {
+            $allowed = DocumentFilenameParser::allDocumentTypes();
+            foreach ($allowed as $type) {
+                if (strcasecmp($type, $folder) === 0) {
+                    $document->document_type = $type;
+                    break;
+                }
+            }
+        }
+
+        $document->meta_source = 'manual';
+        $document->meta_confidence = 1.0;
+        $document->needs_review = false;
+        $document->meta_reviewed_at = now();
+        $document->meta_reviewed_by = $userId ?? Auth::id();
+        $document->save();
+
+        return [
+            'reference_no' => self::normalizeStored((string) ($document->reference_no ?? '')) ?? '—',
+            'revision_no' => self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—',
+            'subject' => self::normalizeStored((string) ($document->subject ?? '')) ?? '—',
+            'document_type' => (string) $document->document_type,
+        ];
+    }
+
+    /**
+     * Score how trustworthy the extracted reference/subject look.
+     */
+    public static function scoreMetaConfidence(
+        Document $document,
+        string $reference,
+        string $subject,
+        string $ocrText = ''
+    ): float {
+        $score = 1.0;
+        $reference = trim($reference);
+        $subject = trim($subject);
+        $ocr = trim($ocrText !== '' ? $ocrText : (string) ($document->ocr_text ?? ''));
+
+        if ($reference === '' || $reference === '—') {
+            $score -= 0.35;
+        }
+        if ($subject === '' || $subject === '—') {
+            $score -= 0.35;
+        }
+        if ($subject !== '' && $subject !== '—' && DocumentFilenameParser::isUnusableSubject($subject)) {
+            $score -= 0.45;
+        }
+        if (preg_match('/^Subject(?:[-_].*)?$/i', $reference) || preg_match('/^\d{2}-\d{3,}-/', $reference)) {
+            $score -= 0.45;
+        }
+        if (mb_strlen($ocr) < 40) {
+            $score -= 0.25;
+        }
+
+        try {
+            $classified = DocumentFilenameParser::classifyForAutomation(
+                (string) $document->file_name,
+                $ocr
+            );
+            $folderConfidence = (float) ($classified['confidence'] ?? 0);
+            $folder = (string) ($classified['document_category'] ?? 'Other');
+            if ($folder === 'Other') {
+                $score -= 0.2;
+            } elseif ($folderConfidence < 0.70) {
+                $score -= 0.15;
+            }
+        } catch (\Throwable) {
+            $score -= 0.1;
+        }
+
+        if ($subject !== '—' && $subject !== ''
+            && preg_match('/DRAWING\s+TITLE|Material\s+Title|Title\s*[\/&]\s*(?:Subject|Description)|Materials?\s+for\s+Inspection/i', $ocr)) {
+            $score = max($score, 0.92);
+        }
+        // Clean page title + register → treat as done; no review nag.
+        if ($reference !== '—' && $reference !== ''
+            && $subject !== '—' && $subject !== ''
+            && ! DocumentFilenameParser::isUnusableSubject($subject)
+            && self::looksLikeStrongPageTitle($subject, $ocr)) {
+            $score = max($score, 0.95);
+        }
+
+        return max(0.0, min(1.0, $score));
+    }
+
+    protected static function looksLikeStrongPageTitle(string $subject, string $ocr): bool
+    {
+        if (preg_match('/DRAWING\s+TITLE|Material\s+Title|Title\s*[\/&]\s*(?:Subject|Description)|Materials?\s+for\s+Inspection|Description\s+of\s+Works/i', $ocr)
+            && stripos($ocr, $subject) !== false) {
+            return true;
+        }
+
+        return (bool) preg_match(
+            '/^(?:SHADE\s+STRUCTURE|Material\s+Submittal\s+for|Inspection\s+request\s+for|Method\s+[Ss]tatement)/i',
+            $subject
+        );
+    }
+
+    public static function applyConfidenceFlags(Document $document): void
+    {
+        if ($document->metaIsManuallyReviewed()) {
+            return;
+        }
+
+        $reference = self::normalizeStored((string) ($document->reference_no ?? '')) ?? '—';
+        $subject = self::normalizeStored((string) ($document->subject ?? '')) ?? '—';
+        $confidence = self::scoreMetaConfidence($document, $reference, $subject);
+        $threshold = (float) config('dms.meta_review_min_confidence', self::REVIEW_MIN_CONFIDENCE);
+        $document->meta_confidence = round($confidence, 3);
+        $document->needs_review = $confidence < $threshold || $reference === '—' || $subject === '—';
+        if ($document->needs_review) {
+            $document->meta_reviewed_at = null;
+            $document->meta_reviewed_by = null;
+        }
+        $document->save();
     }
 
     protected function pickValue(?string $preferred, ?string $parsed, mixed $existing): string

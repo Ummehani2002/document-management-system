@@ -3,7 +3,9 @@
 namespace App\Jobs;
 
 use App\Models\Document;
+use App\Services\DocumentMetaService;
 use App\Services\DocumentReclassificationService;
+use App\Services\FormFieldVisionExtractor;
 use App\Services\OfficeDocumentTextExtractionService;
 use App\Services\PdfFirstPageOcrService;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,7 +34,10 @@ class ProcessOCR implements ShouldQueue
         $this->preserveFolder = $preserveFolder;
     }
 
-    /** Extract searchable text and optionally auto-classify folder. */
+    /**
+     * Fill Reference + Subject (+ folder) from page 1.
+     * When OpenAI/Ollama vision is configured, that is the primary path for PDFs.
+     */
     public function handle(): void
     {
         @ini_set('memory_limit', '1024M');
@@ -52,7 +57,6 @@ class ProcessOCR implements ShouldQueue
 
         $tempPath = null;
         try {
-            // Best-effort text extraction (pdftotext / Smalot / Tesseract when available).
             try {
                 $ext = strtolower(pathinfo((string) $document->file_name, PATHINFO_EXTENSION));
                 if ($ext === '') {
@@ -61,50 +65,77 @@ class ProcessOCR implements ShouldQueue
                 $tempPath = tempnam(sys_get_temp_dir(), 'dms_ocr_').'.'.$ext;
                 file_put_contents($tempPath, Storage::disk($disk)->get($document->file_path));
 
-                $text = '';
-                if ($ext === 'pdf') {
-                    // Classification path OCRs page 1 of Sharp/scanned forms (Flate+DCT JPEGs).
-                    $ocr = app(PdfFirstPageOcrService::class);
-                    $text = $ocr->extractTextForClassification($tempPath);
-                    if (trim($text) === '') {
-                        $text = $ocr->extractTextForSearch($tempPath);
+                $visionApplied = false;
+                if ($ext === 'pdf'
+                    && ! $document->metaIsManuallyReviewed()
+                    && is_file($tempPath)) {
+                    $vision = app(FormFieldVisionExtractor::class);
+                    if ($vision->enabled()) {
+                        $ai = $vision->extractFromPdfPath($tempPath);
+                        if (is_array($ai)) {
+                            $fresh = $document->fresh();
+                            $fromAi = app(DocumentMetaService::class)->syncFromAiResult($fresh, $ai);
+                            if (! $this->preserveFolder
+                                && ! $fresh->folder_locked
+                                && ! empty($fromAi['folder'])) {
+                                $fresh->document_type = $fromAi['folder'];
+                                $fresh->save();
+                            }
+                            $visionApplied = true;
+                            \Log::info('ProcessOCR vision page-1 applied', [
+                                'document_id' => $document->id,
+                                'reference_no' => $fromAi['reference_no'] ?? null,
+                                'subject' => mb_substr((string) ($fromAi['subject'] ?? ''), 0, 120),
+                            ]);
+                        }
                     }
-                } elseif (in_array($ext, ['docx', 'xlsx', 'doc', 'xls'], true)) {
-                    $text = app(OfficeDocumentTextExtractionService::class)->extractText($tempPath, $ext);
                 }
 
-                $existing = trim((string) ($document->ocr_text ?? ''));
-                $text = trim((string) $text);
-                $existingHasMailHeader = (bool) preg_match('/REFERENCE\s+NUMBER|MAIL\s+TYPE|EMPLOYER\'?S?\s+INSTRUCTION/i', $existing);
-                $newHasMailHeader = (bool) preg_match('/REFERENCE\s+NUMBER|MAIL\s+TYPE|EMPLOYER\'?S?\s+INSTRUCTION/i', $text);
-                // Never wipe browser/upload OCR with an empty Cloud extraction.
-                if ($text === '' && $existing !== '') {
-                    $text = $existing;
-                } elseif ($existingHasMailHeader && ! $newHasMailHeader) {
-                    $text = $existing;
-                } elseif ($text !== '' && $existing !== '' && strlen($existing) > strlen($text)) {
-                    $existingHasSubject = app(\App\Services\PdfFirstPageOcrService::class)
-                        ->textYieldsFormSubject($existing);
-                    $newHasSubject = app(\App\Services\PdfFirstPageOcrService::class)
-                        ->textYieldsFormSubject($text);
-                    if ($existingHasSubject && ! $newHasSubject) {
+                // OCR / embedded text only when vision is off or failed (and for Office files).
+                if (! $visionApplied) {
+                    $text = '';
+                    if ($ext === 'pdf') {
+                        $ocr = app(PdfFirstPageOcrService::class);
+                        $text = $ocr->extractTextForClassification($tempPath);
+                        if (trim($text) === '') {
+                            $text = $ocr->extractTextForSearch($tempPath);
+                        }
+                    } elseif (in_array($ext, ['docx', 'xlsx', 'doc', 'xls'], true)) {
+                        $text = app(OfficeDocumentTextExtractionService::class)->extractText($tempPath, $ext);
+                    }
+
+                    $existing = trim((string) ($document->ocr_text ?? ''));
+                    $text = trim((string) $text);
+                    $existingHasMailHeader = (bool) preg_match('/REFERENCE\s+NUMBER|MAIL\s+TYPE|EMPLOYER\'?S?\s+INSTRUCTION/i', $existing);
+                    $newHasMailHeader = (bool) preg_match('/REFERENCE\s+NUMBER|MAIL\s+TYPE|EMPLOYER\'?S?\s+INSTRUCTION/i', $text);
+                    if ($text === '' && $existing !== '') {
                         $text = $existing;
+                    } elseif ($existingHasMailHeader && ! $newHasMailHeader) {
+                        $text = $existing;
+                    } elseif ($text !== '' && $existing !== '' && strlen($existing) > strlen($text)) {
+                        $existingHasSubject = app(PdfFirstPageOcrService::class)
+                            ->textYieldsFormSubject($existing);
+                        $newHasSubject = app(PdfFirstPageOcrService::class)
+                            ->textYieldsFormSubject($text);
+                        if ($existingHasSubject && ! $newHasSubject) {
+                            $text = $existing;
+                        }
                     }
-                }
 
-                $document->update(['ocr_text' => $text !== '' ? $text : null]);
-                // Keep/refresh persisted Reference + Subject from the best available text.
-                app(\App\Services\DocumentMetaService::class)->syncFromText(
-                    $document->fresh(),
-                    $text !== '' ? $text : $document->ocr_text,
-                    null,
-                    'process_ocr'
-                );
-                \Log::info('ProcessOCR stored text', [
-                    'document_id' => $document->id,
-                    'chars' => strlen($text),
-                    'has_title_subject' => (bool) preg_match('/Title\s*[\/&]\s*Subject|Title\s*&\s*Description|Material\s+Description/i', $text),
-                ]);
+                    $document->update(['ocr_text' => $text !== '' ? $text : null]);
+                    if (! $document->metaIsManuallyReviewed()) {
+                        app(DocumentMetaService::class)->syncFromText(
+                            $document->fresh(),
+                            $text !== '' ? $text : $document->ocr_text,
+                            null,
+                            'process_ocr'
+                        );
+                    }
+                    \Log::info('ProcessOCR text path used', [
+                        'document_id' => $document->id,
+                        'chars' => strlen($text),
+                    ]);
+                }
             } catch (\Throwable $e) {
                 \Log::warning('ProcessOCR text extraction failed (folder will use whatever text is already stored)', [
                     'document_id' => $document->id,
@@ -121,7 +152,7 @@ class ProcessOCR implements ShouldQueue
                 return;
             }
 
-            app(DocumentReclassificationService::class)->refineAfterOcr($document);
+            app(DocumentReclassificationService::class)->refineAfterOcr($document->fresh());
         } catch (\Throwable $e) {
             \Log::error('ProcessOCR pipeline failed: '.$e->getMessage(), ['document_id' => $document->id]);
         } finally {

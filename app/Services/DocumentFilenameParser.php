@@ -1764,6 +1764,12 @@ class DocumentFilenameParser
     protected static function extractLabeledSubject(string $normalized): string
     {
         // Form-specific boxes win over later checklist rows and boilerplate paragraphs.
+        // Drawing Title first so shop-drawing title blocks are not filled with PROJECT/KEY PLAN.
+        $fromDrawingTitle = self::extractDrawingTitleField($normalized);
+        if ($fromDrawingTitle !== '') {
+            return $fromDrawingTitle;
+        }
+
         $fromMaterialTitle = self::extractMaterialTitleField($normalized);
         if ($fromMaterialTitle !== '') {
             return $fromMaterialTitle;
@@ -1883,6 +1889,23 @@ class DocumentFilenameParser
         }
 
         return '';
+    }
+
+    /**
+     * Shop-drawing title block: Drawing Title cell only (not PROJECT / KEY PLAN).
+     */
+    protected static function extractDrawingTitleField(string $normalized): string
+    {
+        $value = self::fieldValueAfterLabel(
+            $normalized,
+            '(?:DRAWING\s*TITLE|TITLE\s+OF\s+(?:THE\s+)?DRAWING)\s*[:\-]?\s*',
+            '\b(?:Computer\s+File|KEY\s*PLAN|Drawing\s+(?:No|Number)|Document\s+No|Drawn\s+By|Checked\s+By|Approved\s+By|Scale\s*:|Rev(?:ision)?\s*:|Client|Project\s*:)\b'
+        );
+        if ($value === '' || self::isJunkSubject($value)) {
+            return '';
+        }
+
+        return $value;
     }
 
     /**

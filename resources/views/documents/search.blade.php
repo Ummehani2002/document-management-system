@@ -10,6 +10,17 @@
     </div>
 </div>
 
+@if(!empty($needsReviewCount))
+    <div class="dms-needs-review-banner" style="margin: 0 0 16px; padding: 12px 14px; border: 1px solid #f1c40f; background: #fff8e1; border-radius: 2px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;">
+        <div>
+            <strong>{{ (int) $needsReviewCount }}</strong> document{{ (int) $needsReviewCount === 1 ? '' : 's' }} need review of reference / subject.
+        </div>
+        <a href="{{ route('documents.search', array_filter(['needs_review' => 1, 'entity_id' => $entityId ?? $currentEntityId ?? null, 'project_id' => request('project_id') ?: null])) }}" style="font-weight:600;">
+            {{ !empty($needsReviewOnly) ? 'Showing needs review' : 'Show needs review' }}
+        </a>
+    </div>
+@endif
+
 <style>
     .dms-col-header {
         display: flex;
@@ -764,6 +775,13 @@
                         @endforeach
                     </select>
                 </div>
+                <div style="flex: 1 1 150px; min-width: 140px;">
+                    <label for="needs_review" style="display: block; margin-bottom: 4px; font-weight: 500;">Review</label>
+                    <label style="display:flex; align-items:center; gap:8px; padding: 8px 0; margin:0; font-weight:400;">
+                        <input type="checkbox" name="needs_review" id="needs_review" value="1" {{ !empty($needsReviewOnly) ? 'checked' : '' }}>
+                        Needs review only
+                    </label>
+                </div>
                 <div style="flex: 0 0 100%;">
                     <button type="submit" style="margin: 4px 0 0; padding: 9px 22px;">Search</button>
                 </div>
@@ -931,6 +949,9 @@
                                                     <span>{{ $doc->file_name }}</span>
                                                     <div style="color:#b91c1c; font-size:0.8rem; margin-top:4px;">File unavailable in storage</div>
                                                 @endif
+                                                @if(!empty($doc->needs_review))
+                                                    <div class="dms-needs-review-badge" style="margin-top:4px; display:inline-block; padding:1px 6px; border-radius:2px; background:#fff3cd; color:#856404; font-size:0.72rem; font-weight:600;">Needs review</div>
+                                                @endif
                                             </span>
                                         </div>
                                     </td>
@@ -963,6 +984,17 @@
                                             >&#8942;</button>
                                             <div id="doc-actions-dropdown-{{ $doc->id }}" class="doc-actions-dropdown" style="display: none;" onclick="event.stopPropagation();">
                                                 <button type="button" class="doc-older-versions-btn" data-versions-id="{{ $doc->id }}" data-versions-file="{{ $doc->file_name }}">Older versions{{ !empty($doc->older_versions_count) ? ' ('.$doc->older_versions_count.')' : '' }}</button>
+                                                <button
+                                                    type="button"
+                                                    class="doc-edit-meta-btn"
+                                                    data-meta-id="{{ $doc->id }}"
+                                                    data-meta-file="{{ $doc->file_name }}"
+                                                    data-meta-ref="{{ $referenceNo }}"
+                                                    data-meta-rev="{{ $revisionNo }}"
+                                                    data-meta-subject="{{ $subject }}"
+                                                    data-meta-folder="{{ $doc->document_type }}"
+                                                    data-meta-locked="{{ $doc->folder_locked ? '1' : '0' }}"
+                                                >Edit properties</button>
                                                 @if(!empty($doc->file_available))
                                                     <a href="{{ route('documents.download', ['id' => $doc->id]) }}">Download</a>
                                                     <a href="{{ route('documents.view', ['id' => $doc->id]) }}" target="_blank" rel="noopener">Open</a>
@@ -1100,6 +1132,9 @@
                                             <span>{{ $doc->file_name }}</span>
                                             <div style="color:#b91c1c; font-size:0.8rem; margin-top:4px;">File unavailable in storage</div>
                                         @endif
+                                        @if(!empty($doc->needs_review))
+                                            <div class="dms-needs-review-badge" style="margin-top:4px; display:inline-block; padding:1px 6px; border-radius:2px; background:#fff3cd; color:#856404; font-size:0.72rem; font-weight:600;">Needs review</div>
+                                        @endif
                                     </span>
                                 </div>
                             </td>
@@ -1129,6 +1164,17 @@
                                     >&#8942;</button>
                                     <div id="doc-actions-dropdown-{{ $doc->id }}" class="doc-actions-dropdown" style="display: none;" onclick="event.stopPropagation();">
                                         <button type="button" class="doc-older-versions-btn" data-versions-id="{{ $doc->id }}" data-versions-file="{{ $doc->file_name }}">Older versions{{ !empty($doc->older_versions_count) ? ' ('.$doc->older_versions_count.')' : '' }}</button>
+                                        <button
+                                            type="button"
+                                            class="doc-edit-meta-btn"
+                                            data-meta-id="{{ $doc->id }}"
+                                            data-meta-file="{{ $doc->file_name }}"
+                                            data-meta-ref="{{ $referenceNo }}"
+                                            data-meta-rev="{{ $revisionNo }}"
+                                            data-meta-subject="{{ $subject }}"
+                                            data-meta-folder="{{ $doc->document_type }}"
+                                            data-meta-locked="{{ $doc->folder_locked ? '1' : '0' }}"
+                                        >Edit properties</button>
                                         @if(!empty($doc->file_available))
                                             <a href="{{ route('documents.download', ['id' => $doc->id]) }}">Download</a>
                                             <a href="{{ route('documents.view', ['id' => $doc->id]) }}" target="_blank" rel="noopener">Open</a>
@@ -1246,6 +1292,43 @@
             <div class="share-modal-actions">
                 <button type="button" class="share-modal-cancel" onclick="closeShareModal()">Cancel</button>
                 <button type="submit" class="share-modal-send" id="share-modal-send-btn">Send email</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="meta-edit-modal" class="share-modal" aria-hidden="true">
+    <div class="share-modal-backdrop" onclick="closeMetaEditModal()"></div>
+    <div class="share-modal-card" role="dialog" aria-labelledby="meta-edit-title" aria-modal="true">
+        <h3 id="meta-edit-title">Edit document properties</h3>
+        <p class="share-modal-file" id="meta-edit-file-name"></p>
+        <div id="meta-edit-error" class="share-modal-error" style="display:none;"></div>
+        <form id="meta-edit-form">
+            <input type="hidden" id="meta-edit-id" value="">
+            <div class="share-modal-field">
+                <label for="meta-edit-ref">Reference No</label>
+                <input type="text" id="meta-edit-ref" maxlength="255" autocomplete="off">
+            </div>
+            <div class="share-modal-field">
+                <label for="meta-edit-rev">Revision No</label>
+                <input type="text" id="meta-edit-rev" maxlength="16" autocomplete="off">
+            </div>
+            <div class="share-modal-field">
+                <label for="meta-edit-subject">Subject</label>
+                <textarea id="meta-edit-subject" maxlength="1000" rows="3"></textarea>
+            </div>
+            <div class="share-modal-field">
+                <label for="meta-edit-folder">Folder</label>
+                <select id="meta-edit-folder">
+                    @foreach($allDocumentTypes ?? [] as $type)
+                        <option value="{{ $type }}">{{ $type }}</option>
+                    @endforeach
+                </select>
+                <p id="meta-edit-folder-locked" style="display:none; margin:6px 0 0; color:#856404; font-size:0.8rem;">Folder was locked on manual upload and cannot be changed here.</p>
+            </div>
+            <div class="share-modal-actions">
+                <button type="button" class="share-modal-cancel" onclick="closeMetaEditModal()">Cancel</button>
+                <button type="submit" id="meta-edit-save">Save</button>
             </div>
         </form>
     </div>
@@ -1687,10 +1770,129 @@
         }
     });
 
+    var metaUpdateUrlTemplate = @json(url('/documents/__ID__/meta'));
+    function metaUpdateUrl(documentId) {
+        return metaUpdateUrlTemplate.replace('__ID__', String(documentId));
+    }
+
+    function openMetaEditModal(btn) {
+        var modal = document.getElementById('meta-edit-modal');
+        if (!modal) return;
+        document.getElementById('meta-edit-id').value = btn.getAttribute('data-meta-id') || '';
+        document.getElementById('meta-edit-file-name').textContent = btn.getAttribute('data-meta-file') || '';
+        document.getElementById('meta-edit-ref').value = btn.getAttribute('data-meta-ref') || '';
+        document.getElementById('meta-edit-rev').value = btn.getAttribute('data-meta-rev') || '';
+        document.getElementById('meta-edit-subject').value = btn.getAttribute('data-meta-subject') || '';
+        var folder = btn.getAttribute('data-meta-folder') || '';
+        var folderSelect = document.getElementById('meta-edit-folder');
+        if (folderSelect) {
+            folderSelect.value = folder;
+            var locked = btn.getAttribute('data-meta-locked') === '1';
+            folderSelect.disabled = locked;
+            var lockedNote = document.getElementById('meta-edit-folder-locked');
+            if (lockedNote) lockedNote.style.display = locked ? 'block' : 'none';
+        }
+        var err = document.getElementById('meta-edit-error');
+        if (err) {
+            err.style.display = 'none';
+            err.textContent = '';
+        }
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeMetaEditModal() {
+        var modal = document.getElementById('meta-edit-modal');
+        if (!modal) return;
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+    }
+
+    document.querySelectorAll('.doc-edit-meta-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            var docId = btn.getAttribute('data-meta-id');
+            closeDocActionsMenu(docId);
+            openMetaEditModal(btn);
+        });
+    });
+
+    document.getElementById('meta-edit-form')?.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var id = document.getElementById('meta-edit-id').value;
+        var saveBtn = document.getElementById('meta-edit-save');
+        var err = document.getElementById('meta-edit-error');
+        if (!id) return;
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+        }
+        fetch(metaUpdateUrl(id), {
+            method: 'PATCH',
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+            },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                reference_no: document.getElementById('meta-edit-ref').value,
+                revision_no: document.getElementById('meta-edit-rev').value,
+                subject: document.getElementById('meta-edit-subject').value,
+                document_type: document.getElementById('meta-edit-folder').disabled
+                    ? undefined
+                    : document.getElementById('meta-edit-folder').value
+            })
+        }).then(function (response) {
+            return response.json().then(function (data) {
+                return { ok: response.ok, data: data };
+            });
+        }).then(function (result) {
+            if (!result.ok) {
+                throw new Error((result.data && result.data.message) || 'Could not save properties.');
+            }
+            var data = result.data;
+            document.querySelectorAll('.doc-ref-cell[data-doc-id="' + id + '"]').forEach(function (cell) {
+                cell.textContent = data.reference_no || '—';
+            });
+            document.querySelectorAll('.doc-rev-cell[data-doc-id="' + id + '"]').forEach(function (cell) {
+                cell.textContent = data.revision_no || '—';
+            });
+            document.querySelectorAll('.doc-subject-cell[data-doc-id="' + id + '"]').forEach(function (cell) {
+                cell.textContent = data.subject || '—';
+            });
+            document.querySelectorAll('.doc-folder-cell[data-doc-id="' + id + '"]').forEach(function (cell) {
+                cell.textContent = data.display_folder || data.document_type || '—';
+            });
+            document.querySelectorAll('.doc-edit-meta-btn[data-meta-id="' + id + '"]').forEach(function (btn) {
+                btn.setAttribute('data-meta-ref', data.reference_no || '');
+                btn.setAttribute('data-meta-rev', data.revision_no || '');
+                btn.setAttribute('data-meta-subject', data.subject || '');
+                btn.setAttribute('data-meta-folder', data.document_type || '');
+                var badge = btn.closest('tr')?.querySelector('.dms-needs-review-badge');
+                if (badge) badge.remove();
+            });
+            closeMetaEditModal();
+        }).catch(function (error) {
+            if (err) {
+                err.style.display = 'block';
+                err.textContent = error.message || 'Could not save properties.';
+            }
+        }).finally(function () {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save';
+            }
+        });
+    });
+
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape') {
             closeShareModal();
             closeVersionsModal();
+            closeMetaEditModal();
         }
     });
 

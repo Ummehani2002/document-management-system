@@ -46,6 +46,10 @@ class Document extends Model
         'revision_no',
         'subject',
         'meta_source',
+        'meta_confidence',
+        'needs_review',
+        'meta_reviewed_at',
+        'meta_reviewed_by',
         'file_path',
         'ocr_text',
         'modified_by_user_id',
@@ -53,6 +57,9 @@ class Document extends Model
 
     protected $casts = [
         'folder_locked' => 'boolean',
+        'needs_review' => 'boolean',
+        'meta_confidence' => 'float',
+        'meta_reviewed_at' => 'datetime',
     ];
 
     public function entity()
@@ -68,6 +75,20 @@ class Document extends Model
     public function modifiedBy()
     {
         return $this->belongsTo(User::class, 'modified_by_user_id');
+    }
+
+    public function metaReviewedBy()
+    {
+        return $this->belongsTo(User::class, 'meta_reviewed_by');
+    }
+
+    /**
+     * Manual review locks auto-repair / OCR overwrite of reference and subject.
+     */
+    public function metaIsManuallyReviewed(): bool
+    {
+        return strcasecmp((string) ($this->meta_source ?? ''), 'manual') === 0
+            || ($this->meta_reviewed_at !== null && ! (bool) $this->needs_review);
     }
 
     /**

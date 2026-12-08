@@ -19,6 +19,25 @@ class FormFieldVisionExtractor
     }
 
     /**
+     * Render page 1 of a local PDF and extract form fields via vision.
+     *
+     * @return array{folder:string, reference_no:string, subject:string, ocr_text:string}|null
+     */
+    public function extractFromPdfPath(string $pdfPath): ?array
+    {
+        if (! $this->enabled() || ! is_file($pdfPath)) {
+            return null;
+        }
+
+        $image = app(PdfFirstPageOcrService::class)->firstPageImageBase64($pdfPath);
+        if ($image === null) {
+            return null;
+        }
+
+        return $this->extractFromImageBase64($image['base64'], $image['mime']);
+    }
+
+    /**
      * @return array{folder:string, reference_no:string, subject:string, ocr_text:string}|null
      */
     public function extractFromImageBase64(string $base64, string $mime = 'image/jpeg'): ?array
@@ -69,11 +88,12 @@ Rules for folder (choose exactly one from the list):
 Rules for reference_no:
 - On an Aconex mail, MAIL NUMBER and REFERENCE NUMBER are different. Example: MAIL NUMBER AMA02012-EMPI-000086 and REFERENCE NUMBER AMA02012-WTRAN-180892 means reference_no is AMA02012-WTRAN-180892.
 - Do not return the mail number when a Reference Number is printed.
+- On a SHOP DRAWING title block, reference_no MUST be the Drawing Number cell (example: EHLD-PSE-SD-HL-SST-002). Never use Document No for a key plan (…-MP-001), Computer File Reference, or a sibling sheet number.
 
-Rules for subject:
+Rules for subject (this is the document title on page 1):
+- Read ONLY the titled form field on page 1. Prefer, in this order: "Drawing Title", "Material Title", "Materials for Inspection", "Description of Materials for Inspection", "Description of Works to be inspected and /or tested", "Title / Subject", "Title & Description", "Material Description", "Method Statement Title", or "Subject:".
 - On an Employer's Instruction, subject is the full bold title under the mail header, starting with Employer's Instruction. Keep the words after "Subject" as part of that title. Do not shorten it to only "Instruction to Commence…".
-- Prefer, in this order: "Material Title", "Materials for Inspection", "Description of Materials for Inspection", "Description of Works to be inspected and /or tested", "Title / Subject", "Title & Description", "Material Description", "Drawing Title", "Method Statement Title", or "Subject:".
-- For SHOP DRAWING title blocks, subject MUST be the Drawing Title cell only (example: "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"). reference_no MUST be the Drawing Number (example: EHLD-PSE-SD-HL-SST-002), not Document No / key-plan / Computer File Reference.
+- For SHOP DRAWING title blocks, subject MUST be the Drawing Title cell only (example: "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"). Never use PROJECT, CLIENT, KEY PLAN, address, phone, website, or view labels like "SHADE STRUCTURE - 10 LOCATION".
 - For MATERIAL INSPECTION REQUEST forms, subject is the filled item name in "Materials for Inspection" or "Description of Materials for Inspection" (example: "Picnic table Round"). Do NOT use the photo column, "We confirm that the materials for inspection have been previously approved…", supplier, test report, or delivery note.
 - For MATERIAL SUBMITTAL forms, subject is the "Material Title" line (example: "Material Submittal for Isolator for Swimming Pool and Water Features"). Do NOT use a later checklist row such as "Material Submittal for PVC Conduits… Yes No N/A Remark".
 - For Inspection Request forms, subject MUST be the long filled line under Description of Works (example: "Inspection request for Excavation of Palm tree pits - 08 Nos. as shown in the attached drawing and site pictures.").
