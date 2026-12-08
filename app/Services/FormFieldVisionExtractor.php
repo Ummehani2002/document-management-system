@@ -226,7 +226,12 @@ Rules for folder (choose exactly one from the list):
 Rules for reference_no:
 - On an Aconex mail, MAIL NUMBER and REFERENCE NUMBER are different. Example: MAIL NUMBER AMA02012-EMPI-000086 and REFERENCE NUMBER AMA02012-WTRAN-180892 means reference_no is AMA02012-WTRAN-180892.
 - Do not return the mail number when a Reference Number is printed.
-- On a SHOP DRAWING title block, reference_no MUST be the Drawing Number cell (example: EHLD-PSE-SD-HL-SST-002). Never use Document No for a key plan (…-MP-001), Computer File Reference, or a sibling sheet number.
+- CRITICAL — Ref. No vs Drawing No:
+  - When the form has a header field labeled Ref. No / Reference No / Ref. No., reference_no MUST be THAT value (example: PSE20241028-EHV-SD-HLS-0004 or PSE20241019-PRS-MAT-HLS-0001).
+  - NEVER use DRAWING NO / Drawing Number from a table row (example: EHLD-PSE-SD-HL-SST-001) when a Ref. No / Reference No field exists.
+  - Shop Drawing Submittal cover sheets: reference_no = header Ref. No only. Table DRAWING NO is NOT the document reference.
+  - MATERIAL APPROVAL forms: reference_no = Reference No. field only.
+  - Only when there is no Ref. No / Reference No / Document No / Submittal Ref on the page (standalone drawing title block) may you use Drawing Number.
 - On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
 - On a MATERIAL SUBMITTAL, reference_no MUST be Document No or Doc Trans No only (example: DHE-I-080-PSE-MTS-IRR-018). Never prefix with REQUIRED / Action Required / For Approval. Never append Contract Title or Contract No.
 - On an NCR / NON-CONFORMANCE REPORT, reference_no MUST be NCR Ref No (example: JH-INF-NCR-PAR-PSC-0001).
@@ -238,23 +243,27 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - Stamp-only pages (STATUS Approved / Approved As noted / signatures) often have no Subject — leave subject empty rather than inventing one.
 - On grid/table forms the VALUE is often in the cell UNDER or BESIDE the label. Read both layouts.
 - description = Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works (NOT Project / Client).
-- title = Title / Subject, Title & Description, Title / Description, or Subject: line (value beside or below the label).
+- title = Title / Subject, Title & Description, Title / Description, Subject line, or Shop Drawing(s) Number & Title value.
 - contract_title = Contract Title value only (NOT Contract No).
-- subject = DMS Subject. Prefer title (Title / Subject), then description, then contract_title.
+- subject = DMS Subject. Prefer title (Title / Subject / Number & Title), then description, then contract_title.
+- Shop Drawing Submittal: title AND subject MUST be the value of "Shop Drawing(s) Number & Title" (example: "Shop Drawings for Hardscape Shade Structure Layouts"). NEVER use a table TITLE cell like "Shade Structure Layout Sheet 01". NEVER use DRAWING NO as subject.
+- MATERIAL APPROVAL: subject is the works/package title under the banner when present; NEVER use only the words "MATERIAL APPROVAL" as subject if a longer title exists below/near Reference No.
 - For NCR / NON-CONFORMANCE REPORT: title AND subject MUST be the Title / Subject cell (example: "Pouring substandard/rejected concrete for precast stormwater/drainage gullies"). NEVER use Project, Client, Consultant, or Contractor as subject.
 - For MATERIAL SUBMITTAL: description MUST be the Description column material text. Stop before Manu/Supplier. Do NOT use Contract Title / Project as subject when Description exists. Do NOT prefix reference_no with SERIES.
 - NEVER put Project / Client / Consultant / Contractor values into title, description, or subject.
 - NEVER put footer labels in subject (Raised By, Action Required, For Approval).
 - NEVER put the form/folder name alone in subject (Material Submittal, NCR, RFI, …).
 - Never leave subject/title/description empty when Title / Subject or Description text is visible.
-- NEVER use DRAWING NO. table rows as title/subject on RFI / correspondence.
+- NEVER use DRAWING NO. table rows as title/subject on RFI / correspondence / Shop Drawing Submittal.
 - NEVER paste long body paragraphs into these fields.
 - Examples:
   - NCR Title / Subject → "Pouring substandard/rejected concrete for precast stormwater/drainage gullies" (subject=title). Project "Jouri Hills…" is NOT subject.
   - Material Submittal Description → "Material Submittal for 16 MM Compression fittings 600 series"
   - RFI Title / Subject → "PA13 Zone 1 – Clarification for Type of kerb…"
   - MIR description="Picnic table Round"
-  - Shop Drawing Drawing Title → "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"
+  - Shop Drawing Submittal → reference_no=PSE20241028-EHV-SD-HLS-0004 (Ref. No), subject="Shop Drawings for Hardscape Shade Structure Layouts" (Number & Title). NOT EHLD-PSE-SD-HL-SST-001.
+  - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
+  - Standalone drawing title block (no Ref. No) → Drawing Number + Drawing Title
   - Letter SUBJECT → letter subject line
 PROMPT;
 
@@ -375,6 +384,15 @@ PROMPT;
         // Drop trailing revision glued onto Submittal Ref: …-001 R1 / …-001R1
         $reference = preg_replace('/[\s\-]*R\.?\s*\d{1,2}\s*$/i', '', $reference) ?? $reference;
         $reference = preg_replace('/\s+/', '', $reference) ?? $reference;
+
+        // Prefer cover Ref. No style (PSE20241028-EHV-SD-…) over sheet Drawing No (EHLD-PSE-SD-…).
+        if (preg_match(
+            '/\b((?:PSE|DHE|PIC|AMA|UNEC|WME|PRS)[A-Z0-9]*\d{0,}-[A-Z0-9]+-(?:MTS|MAT|MAR|MIR|MST|MET|RFI|WIR|SD|SDR|SDS|MS)-(?:[A-Z0-9]+-)*\d+)\b/i',
+            $reference,
+            $match
+        )) {
+            return strtoupper($match[1]);
+        }
 
         // Prefer a typed register ending in a serial (ignore junk prefixes like SERIES-).
         if (preg_match(

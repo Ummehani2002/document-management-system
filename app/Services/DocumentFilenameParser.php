@@ -1007,13 +1007,17 @@ class DocumentFilenameParser
         if ($ocr !== '') {
             $normalized = self::normalizeOcrText($ocr);
 
-            // Shop-drawing title blocks: Drawing Number is the sheet; Document No may be a key-plan sibling.
-            $referenceNo = self::drawingNumberFromTitleBlock($normalized);
+            // Cover forms: header Ref. No / Reference No wins over table DRAWING NO.
+            $referenceNo = self::headerSubmittalRefNo($normalized);
             if ($referenceNo === '') {
                 $referenceNo = self::attachmentDocumentNumber($normalized);
             }
             if ($referenceNo === '') {
                 $referenceNo = self::explicitReferenceNumber($normalized);
+            }
+            // Standalone drawing sheets only — never prefer DRAWING NO when Ref. No exists.
+            if ($referenceNo === '' && ! self::looksLikeSubmittalCoverForm($normalized)) {
+                $referenceNo = self::drawingNumberFromTitleBlock($normalized);
             }
 
             $referencePatterns = [
@@ -1021,15 +1025,16 @@ class DocumentFilenameParser
                 '/(?:^|\n)\s*(?:WIR|IR)\s*(?:NO\.?|NUMBER|#|REF(?:ERENCE)?)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*INSPECTION\s*REQUEST\s*(?:NO\.?|NUMBER|REF(?:ERENCE)?)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*REL\.?\s*NO\.?\s*[:\-]?\s*(.{0,220})/is',
-                '/(?:^|\n)\s*DRAWING\s*(?:NO\.?|NUMBER|#)\s*[:\-]?\s*(.{0,220})/is',
-                '/(?:^|\n)\s*DOC(?:UMENT)?\s*(?:NO\.?|NUMBER|#)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*REF(?:ERENCE)?\s*\.?\s*(?:NO\.?|NUMBER)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*REF(?:ERENCE)?\s*\.?\s*[:\-]\s*(.{0,220})/is',
+                '/(?:^|\n)\s*DOC(?:UMENT)?\s*(?:NO\.?|NUMBER|#)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*SUBMITTAL\s*(?:NO\.?|NUMBER)\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*SUBMITTAL\s*(?:NR|NO|NUMBER)\.?\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*MIR\s*NO\.?\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*NCR\s*REF(?:ERENCE)?\s*(?:NO\.?|NUMBER|#)?\s*[:\-]?\s*(.{0,220})/is',
                 '/(?:^|\n)\s*DOC(?:UMENT)?\s*TRANS(?:\.|MITTAL)?\s*NO\.?\s*[:\-]?\s*(.{0,220})/is',
+                // DRAWING NO last — only if nothing else matched (standalone sheets).
+                '/(?:^|\n)\s*DRAWING\s*(?:NO\.?|NUMBER|#)\s*[:\-]?\s*(.{0,220})/is',
             ];
             foreach ($referencePatterns as $re) {
                 if ($referenceNo !== '') {
@@ -1430,10 +1435,83 @@ class DocumentFilenameParser
     }
 
     /**
-     * Title-block "Drawing Number" / "Drawing No." for shop drawings.
+     * Header Ref. No / Reference No on Shop Drawing Submittal / Material Approval covers.
+     * Must win over table DRAWING NO rows.
+     */
+    protected static function headerSubmittalRefNo(string $text): string
+    {
+        $patterns = [
+            '/(?:^|\n)\s*Ref\.?\s*No\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/]{6,100})/im',
+            '/(?:^|\n)\s*Reference\s*No\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/]{6,100})/im',
+        ];
+        foreach ($patterns as $re) {
+            if (! preg_match($re, $text, $m, PREG_OFFSET_CAPTURE)) {
+                continue;
+            }
+            $prefix = strtoupper(substr($text, max(0, (int) $m[0][1] - 48), 48));
+            // Skip "Materials Approval Submittal Ref" / "Drawing Ref No" checklist tails.
+            if (preg_match('/(?:DRAWING|DWG|SPEC|BQ|COC|COMPUTER\s+FILE|FILE|MATERIALS?\s+APPROVAL\s+SUBMITTAL)\s*$/i', trim($prefix))) {
+                continue;
+            }
+            $candidate = self::stripSpuriousReferencePrefix(trim((string) $m[1][0]));
+            if ($candidate !== '' && self::looksLikeFormReference($candidate)) {
+                return strtoupper($candidate);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Cover sheets that carry Ref. No separately from a DRAWING NO table.
+     */
+    protected static function looksLikeSubmittalCoverForm(string $text): bool
+    {
+        return (bool) preg_match(
+            '/Shop\s+Drawing\s+Submittal|Shop\s+Drawing\(s\)\s+Number\s*(?:&|and)\s*Title|MATERIAL\s+APPROVAL(?:\s+REQUEST)?\b|Material\s+Approval\s+Submittal/i',
+            $text
+        );
+    }
+
+    /**
+     * Shop Drawing Submittal: "Shop Drawing(s) Number & Title : …".
+     */
+    protected static function extractShopDrawingNumberAndTitle(string $normalized): string
+    {
+        if (! preg_match(
+            '/Shop\s+Drawing(?:s|\(s\))?\s+Number\s*(?:&|and)\s*Title\s*[:\-]?\s*([^\n]{8,240})/i',
+            $normalized,
+            $m
+        )) {
+            return '';
+        }
+
+        $value = trim(preg_replace('/\s+/', ' ', (string) $m[1]) ?? '');
+        $value = preg_replace(
+            '/\s*(?:SL\s*NO|DRAWING\s*NO|TITLE\s*|REV(?:ISION)?)\s*.*$/i',
+            '',
+            $value
+        ) ?? $value;
+        $value = trim($value, " \t-–:|");
+        if ($value === '' || self::isJunkSubject($value) || self::isGenericFormLabel($value)) {
+            return '';
+        }
+
+        return $value;
+    }
+
+    /**
+     * Title-block "Drawing Number" / "Drawing No." for standalone shop drawing sheets.
+     * Not used when a cover form already has Ref. No.
      */
     protected static function drawingNumberFromTitleBlock(string $text): string
     {
+        if (self::headerSubmittalRefNo($text) !== '') {
+            return '';
+        }
+        if (self::looksLikeSubmittalCoverForm($text)) {
+            return '';
+        }
         if (! preg_match(
             '/(?:^|\n)\s*DRAWING\s+(?:NO\.?|NUMBER)\s*[:\-]?\s*(?:\R\s*)*([A-Z0-9]+(?:[-_\/.][A-Z0-9]+){2,})/i',
             $text,
@@ -1806,6 +1884,12 @@ class DocumentFilenameParser
      */
     protected static function extractLabeledSubject(string $normalized): string
     {
+        // Shop Drawing Submittal cover: "Shop Drawing(s) Number & Title" is Subject (not table TITLE).
+        $fromNumberAndTitle = self::extractShopDrawingNumberAndTitle($normalized);
+        if ($fromNumberAndTitle !== '') {
+            return $fromNumberAndTitle;
+        }
+
         // Form-specific boxes win over later checklist rows and boilerplate paragraphs.
         // Drawing Title first so shop-drawing title blocks are not filled with PROJECT/KEY PLAN.
         $fromDrawingTitle = self::extractDrawingTitleField($normalized);
