@@ -1538,7 +1538,7 @@ class DocumentFilenameParser
     }
 
     /**
-     * Title-block "Drawing Number" / "Drawing No." for standalone shop drawing sheets.
+     * Title-block Drawing Number or Computer File Reference Number for standalone sheets.
      * Not used when a cover form already has Ref. No.
      */
     protected static function drawingNumberFromTitleBlock(string $text): string
@@ -1549,15 +1549,27 @@ class DocumentFilenameParser
         if (self::looksLikeSubmittalCoverForm($text)) {
             return '';
         }
-        if (! preg_match(
+
+        $patterns = [
             '/(?:^|\n)\s*DRAWING\s+(?:NO\.?|NUMBER)\s*[:\-]?\s*(?:\R\s*)*([A-Z0-9]+(?:[-_\/.][A-Z0-9]+){2,})/i',
-            $text,
-            $m
-        )) {
-            return '';
+            // COMPUTER FILE REFERENCE NUMBER → EHLD-PSE-SD-LD-EGL-001.DWG
+            '/COMPUTER\s+FILE\s+REFERENCE\s+NUMBER\s*[:\-]?\s*(?:\R\s*)*([A-Z0-9]+(?:[-_\/.][A-Z0-9]+){2,}(?:\.(?:DWG|PDF|DXF))?)/i',
+        ];
+        foreach ($patterns as $re) {
+            if (! preg_match($re, $text, $m)) {
+                continue;
+            }
+            $raw = preg_replace('/\.(?:DWG|PDF|DXF)\s*$/i', '', trim((string) $m[1])) ?? trim((string) $m[1]);
+            $code = self::stripSpuriousReferencePrefix(strtoupper($raw));
+            if ($code !== '' && self::looksLikeDrawingSheetRegister($code)) {
+                return $code;
+            }
+            if ($code !== '') {
+                return $code;
+            }
         }
 
-        return self::stripSpuriousReferencePrefix(strtoupper(trim((string) $m[1])));
+        return '';
     }
 
     /**

@@ -295,7 +295,7 @@ Rules for reference_no:
   - NEVER use DRAWING NO / Drawing Number from a table row (example: EHLD-PSE-SD-HL-SST-001) when a Ref. No / Reference No field exists.
   - Shop Drawing Submittal cover sheets: reference_no = header Ref. No only. Table DRAWING NO is NOT the document reference.
   - MATERIAL APPROVAL forms: reference_no = Reference No. field only.
-  - Standalone drawing title block (DRAWING TITLE + DRAWING NUMBER cells, no submittal Ref. No): reference_no MUST be DRAWING NUMBER (example: EHLD-PSE-SD-LD-EGL-001). NEVER use COMPUTER FILE REFERENCE NUMBER (… .DWG). NEVER use PROJECT code alone (PSE20241028). NEVER invent project slugs like EDEN-HILLS-001.
+  - Standalone drawing title block (DRAWING TITLE + DRAWING NUMBER / COMPUTER FILE REFERENCE NUMBER): reference_no MUST be the drawing register EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER (strip .DWG/.PDF). Prefer DRAWING NUMBER when both exist; Computer File Reference is valid when it holds the same register. NEVER use PROJECT code alone (PSE20241028). NEVER invent project slugs like EDEN-HILLS-001.
 - On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
 - On a MATERIAL SUBMITTAL, reference_no MUST be Document No or Doc Trans No only (example: DHE-I-080-PSE-MTS-IRR-018). Never prefix with REQUIRED / Action Required / For Approval. Never append Contract Title or Contract No.
 - On an NCR / NON-CONFORMANCE REPORT, reference_no MUST be NCR Ref No (example: JH-INF-NCR-PAR-PSC-0001).
@@ -329,7 +329,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - MIR description="Picnic table Round"
   - Shop Drawing Submittal → reference_no=PSE20241028-EHV-SD-HLS-0004 (Ref. No), subject="Shop Drawings for Hardscape Shade Structure Layouts" (Number & Title). NOT EHLD-PSE-SD-HL-SST-001.
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
-  - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 (DRAWING NUMBER), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development", NOT the .DWG file name.
+  - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER EHLD-PSE-SD-LD-EGL-001.DWG (drop .DWG), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development".
   - Letter SUBJECT → letter subject line
   - Email attachment packet: page1 WTRAN ignored; page2 EI → reference_no=1TB02012-012C20-AMA-EMI-CM-0002 (Aconex Ref), subject="Instruction to Commence Layerworks to walkways, pathways and decking areas" (Subject row). NOT "Employer Instruction (EI) Form".
 PROMPT;
