@@ -1567,7 +1567,13 @@ class DocumentController extends Controller
      */
     protected function dispatchProcessOcr(int $documentId, bool $preserveFolder = false): void
     {
-        (new ProcessOCR($documentId, $preserveFolder))->handle();
+        if ((string) config('queue.default') === 'sync') {
+            (new ProcessOCR($documentId, $preserveFolder))->handle();
+
+            return;
+        }
+
+        ProcessOCR::dispatch($documentId, $preserveFolder);
     }
 
     /**

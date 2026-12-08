@@ -188,7 +188,13 @@ class DocumentFileReplacer
     protected function dispatchProcessOcr(int $documentId, bool $preserveFolder = false): void
     {
         try {
-            (new ProcessOCR($documentId, $preserveFolder))->handle();
+            if ((string) config('queue.default') === 'sync') {
+                (new ProcessOCR($documentId, $preserveFolder))->handle();
+
+                return;
+            }
+
+            ProcessOCR::dispatch($documentId, $preserveFolder);
         } catch (\Throwable $e) {
             Log::warning('ProcessOCR after file replace failed', [
                 'document_id' => $documentId,

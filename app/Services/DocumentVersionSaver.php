@@ -129,7 +129,13 @@ class DocumentVersionSaver
     protected function dispatchProcessOcr(int $documentId): void
     {
         try {
-            (new ProcessOCR($documentId))->handle();
+            if ((string) config('queue.default') === 'sync') {
+                (new ProcessOCR($documentId))->handle();
+
+                return;
+            }
+
+            ProcessOCR::dispatch($documentId);
         } catch (\Throwable $e) {
             Log::warning('ProcessOCR after version save failed', [
                 'document_id' => $documentId,

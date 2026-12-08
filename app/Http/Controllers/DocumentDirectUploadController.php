@@ -671,8 +671,11 @@ class DocumentDirectUploadController extends Controller
         $uploadMode = (string) ($payload['upload_mode'] ?? 'auto');
         $extractedText = $this->normalizeClientOcrText($clientOcrText);
 
+        $visionEnabled = app(FormFieldVisionExtractor::class)->enabled();
+
         if ($uploadMode === 'auto') {
-            if ($extractedText === null) {
+            // Skip slow server OCR during chunk-finish when vision will classify on the queue.
+            if ($extractedText === null && ! $visionEnabled) {
                 $extractedText = $this->extractStoredObjectText($disk, $key, $originalName);
             }
             $placed = $this->placeAutoUploadFromContents($disk, $key, $originalName, $entity, $project, $extractedText);
@@ -684,7 +687,7 @@ class DocumentDirectUploadController extends Controller
 
                 return response()->json(['message' => 'You do not have permission to upload to this folder.'], 403);
             }
-        } elseif ($extractedText === null) {
+        } elseif ($extractedText === null && ! $visionEnabled) {
             $extractedText = $this->extractStoredObjectText($disk, $key, $originalName);
         }
 
@@ -978,7 +981,14 @@ class DocumentDirectUploadController extends Controller
 
     protected function dispatchProcessOcr(int $documentId, bool $preserveFolder = false): void
     {
-        // Always OCR in-process so scanned MIR/IR subjects are stored without a queue worker.
-        (new ProcessOCR($documentId, $preserveFolder))->handle();
+        // Vision/OCR can take longer than Laravel Cloud's proxy allows on chunk-finish.
+        // Queue when a real worker is configured; only run inline on the sync driver.
+        if ((string) config('queue.default') === 'sync') {
+            (new ProcessOCR($documentId, $preserveFolder))->handle();
+
+            return;
+        }
+
+        ProcessOCR::dispatch($documentId, $preserveFolder);
     }
 }
