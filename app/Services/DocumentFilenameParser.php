@@ -1621,20 +1621,8 @@ class DocumentFilenameParser
         }
 
         $labelPos = (int) $label[0][1];
-        if (preg_match_all('/\bAMA\d{4,}-WTRAN-\d{3,}\b/i', $text, $transmittals, PREG_OFFSET_CAPTURE)) {
-            $nearest = '';
-            $nearestDistance = PHP_INT_MAX;
-            foreach ($transmittals[0] as $hit) {
-                $distance = abs((int) $hit[1] - $labelPos);
-                if ($distance < $nearestDistance) {
-                    $nearestDistance = $distance;
-                    $nearest = strtoupper((string) $hit[0]);
-                }
-            }
-            if ($nearest !== '' && $nearestDistance < 4000) {
-                return $nearest;
-            }
-        }
+        // WTRAN is the mail/workflow number, not the filed document reference.
+        // Prefer attachment Document No / EI No from surrounding text instead.
 
         $mailNumber = '';
         if (preg_match('/MAIL\s+NUMBER\s*[:\-]?\s*(?:\R\s*)?([A-Z0-9]+(?:[-_\/][A-Z0-9]+){2,})/i', $text, $mail)

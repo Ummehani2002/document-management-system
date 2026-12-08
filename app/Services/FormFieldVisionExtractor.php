@@ -74,22 +74,48 @@ class FormFieldVisionExtractor
         $subjectBlank = $subject === '' || $subject === '—'
             || DocumentFilenameParser::isUnusableSubject($subject);
         $referenceBlank = $reference === '' || $reference === '—';
+        $blob = (string) $pageTextHint.' '.$subject.' '.$reference.' '.(string) ($result['ocr_text'] ?? '');
 
-        if ($subjectBlank) {
+        // Aconex/email page 1 is only the attachment cover — real Ref/Subject are on page 2.
+        if ($subjectBlank
+            || $referenceBlank
+            || $this->isMailWorkflowReference($reference)
+            || $this->looksLikeMailOrAttachmentCover($blob, $reference)) {
             return true;
         }
 
-        $hint = (string) $pageTextHint;
         $looksLikeStampCover = (bool) preg_match(
             '/Approved\s+As\s+noted|Not\s+Approved\s*-\s*Resubmit|CONSULTANT\s*\(PM\)\s*COMMENTS|For\s+and\s+on\s+Behalf\s+of/i',
-            $hint.' '.$subject.' '.(string) ($result['ocr_text'] ?? '')
+            $blob
         );
         $hintHasPage2Fields = (bool) preg_match(
-            '/CONSULTANT\'?S?\s+REVIEW|Submittal\s+Ref|SUBJECT\s*[:]/i',
-            $hint
+            '/CONSULTANTS?\s+REVIEW|Submittal\s+Ref|\bSUBJECT\s*:/i',
+            (string) $pageTextHint
         );
 
         return $looksLikeStampCover && ($referenceBlank || $hintHasPage2Fields);
+    }
+
+    protected function looksLikeMailOrAttachmentCover(string $blob, string $reference = ''): bool
+    {
+        if ($this->isMailWorkflowReference($reference)) {
+            return true;
+        }
+
+        return (bool) preg_match(
+            '/\bWTRAN\b|\bEMPI\b|MAIL\s+NUMBER|MAIL\s+TYPE|Aconex|email\s+attachment|Workflow\s+Transmittal|RESPONSE\s+REQUIRED|Document\s+for\s+Review/i',
+            $blob
+        );
+    }
+
+    protected function isMailWorkflowReference(string $reference): bool
+    {
+        $reference = trim($reference);
+        if ($reference === '' || $reference === '—') {
+            return false;
+        }
+
+        return (bool) preg_match('/-WTRAN-|-EMPI-/i', $reference);
     }
 
     /**
@@ -124,15 +150,51 @@ class FormFieldVisionExtractor
             return $aBad ? '—' : $a;
         };
 
-        $subject = $pick((string) ($primary['subject'] ?? ''), (string) ($secondary['subject'] ?? ''));
-        if (($subject === '' || $subject === '—' || DocumentFilenameParser::isUnusableSubject($subject))
-            && trim((string) ($secondary['subject'] ?? '')) !== ''
-            && trim((string) ($secondary['subject'] ?? '')) !== '—'
-            && ! DocumentFilenameParser::isUnusableSubject((string) $secondary['subject'])) {
-            $subject = (string) $secondary['subject'];
+        $primaryRef = trim((string) ($primary['reference_no'] ?? ''));
+        $secondaryRef = trim((string) ($secondary['reference_no'] ?? ''));
+        $primarySubject = trim((string) ($primary['subject'] ?? ''));
+        $secondarySubject = trim((string) ($secondary['subject'] ?? ''));
+        $mailCover = $this->isMailWorkflowReference($primaryRef)
+            || $this->looksLikeMailOrAttachmentCover(
+                (string) ($primary['ocr_text'] ?? '').' '.$primarySubject.' '.$primaryRef,
+                $primaryRef
+            );
+
+        // Email/Aconex cover on page 1: always prefer page-2 document Ref/Subject when present.
+        if ($mailCover
+            && $secondarySubject !== ''
+            && $secondarySubject !== '—'
+            && ! DocumentFilenameParser::isUnusableSubject($secondarySubject)) {
+            $subject = $secondarySubject;
+        } else {
+            $subject = $pick($primarySubject, $secondarySubject);
+            if (($subject === '' || $subject === '—' || DocumentFilenameParser::isUnusableSubject($subject))
+                && $secondarySubject !== ''
+                && $secondarySubject !== '—'
+                && ! DocumentFilenameParser::isUnusableSubject($secondarySubject)) {
+                $subject = $secondarySubject;
+            }
         }
 
-        $reference = $pick((string) ($primary['reference_no'] ?? ''), (string) ($secondary['reference_no'] ?? ''));
+        if ($this->isMailWorkflowReference($primaryRef)
+            && $secondaryRef !== ''
+            && $secondaryRef !== '—'
+            && ! $this->isMailWorkflowReference($secondaryRef)) {
+            $reference = $secondaryRef;
+        } elseif ($mailCover
+            && $secondaryRef !== ''
+            && $secondaryRef !== '—'
+            && ! $this->isMailWorkflowReference($secondaryRef)) {
+            $reference = $secondaryRef;
+        } else {
+            $reference = $pick($primaryRef, $secondaryRef);
+            if ($this->isMailWorkflowReference($reference)
+                && $secondaryRef !== ''
+                && $secondaryRef !== '—'
+                && ! $this->isMailWorkflowReference($secondaryRef)) {
+                $reference = $secondaryRef;
+            }
+        }
         $revision = $pick((string) ($primary['revision_no'] ?? '—'), (string) ($secondary['revision_no'] ?? '—'));
         $folder = $pick((string) ($primary['folder'] ?? ''), (string) ($secondary['folder'] ?? ''));
         if ($folder === '—' || $folder === 'Other') {
@@ -224,8 +286,10 @@ Rules for folder (choose exactly one from the list):
 - If unsure, pick the closest list value.
 
 Rules for reference_no:
-- On an Aconex mail, MAIL NUMBER and REFERENCE NUMBER are different. Example: MAIL NUMBER AMA02012-EMPI-000086 and REFERENCE NUMBER AMA02012-WTRAN-180892 means reference_no is AMA02012-WTRAN-180892.
-- Do not return the mail number when a Reference Number is printed.
+- Aconex/email PAGE 1 is often only the mail/attachment cover. Do NOT use AMA…-WTRAN-… or AMA…-EMPI-… as reference_no for the filed document.
+- On an Aconex mail cover, prefer Document No from the attachments table (example: 1TB02012-012C20-AMA-EMI-CM-0002). If this page has only MAIL NUMBER / WTRAN REFERENCE NUMBER, leave reference_no empty.
+- On the attached Employer's Instruction / form page, reference_no MUST be the document Document No / EI No / Ref No (example: 1TB02012-012C20-AMA-EMI-CM-0002), never the mail WTRAN number.
+- Do not return the mail number (EMPI) as reference_no.
 - CRITICAL — Ref. No vs Drawing No:
   - When the form has a header field labeled Ref. No / Reference No / Ref. No., reference_no MUST be THAT value (example: PSE20241028-EHV-SD-HLS-0004 or PSE20241019-PRS-MAT-HLS-0001).
   - NEVER use DRAWING NO / Drawing Number from a table row (example: EHLD-PSE-SD-HL-SST-001) when a Ref. No / Reference No field exists.
@@ -265,6 +329,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
   - Standalone drawing title block (no Ref. No) → Drawing Number + Drawing Title
   - Letter SUBJECT → letter subject line
+  - Email attachment packet: page1 WTRAN ignored; page2 EI → reference_no=1TB02012-012C20-AMA-EMI-CM-0002, subject=Instruction to Commence Layer Works…
 PROMPT;
 
         try {
@@ -376,6 +441,10 @@ PROMPT;
         }
 
         $reference = str_replace(['–', '—', '−'], '-', $reference);
+        // Mail workflow numbers are not the filed document reference.
+        if (preg_match('/-WTRAN-|-EMPI-/i', $reference)) {
+            return '';
+        }
         $reference = preg_replace(
             '/^(?:REQUIRED|SERIES|ACTION\s*REQUIRED|FOR\s+APPROVAL|FOR\s+REVIEW|DOCUMENT\s*NO\.?|DOC\s*TRANS\s*NO\.?|SUBMITTAL\s*REF\.?|REF(?:ERENCE)?(?:\s*NO\.?)?)\s*[-_:]?\s*/i',
             '',
