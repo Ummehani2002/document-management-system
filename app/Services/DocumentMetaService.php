@@ -42,6 +42,33 @@ class DocumentMetaService
 
         $revision = self::rememberRevision($document, $storedRef);
 
+        // Blank Subject: always take Title/Subject text from the filename when present.
+        if ($storedSubject === null && ! $document->metaIsManuallyReviewed()) {
+            try {
+                $fromName = DocumentFilenameParser::extractReferenceAndSubject(
+                    null,
+                    (string) $document->file_name
+                );
+                $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));
+                if ($nameSubject !== null && ! DocumentFilenameParser::isUnusableSubject($nameSubject)) {
+                    $document->subject = mb_substr($nameSubject, 0, 1000);
+                    $storedSubject = $nameSubject;
+                    if ($storedRef === null) {
+                        $nameRef = self::normalizeStored((string) ($fromName['reference_no'] ?? ''));
+                        if ($nameRef !== null) {
+                            $document->reference_no = mb_substr($nameRef, 0, 255);
+                            $storedRef = $nameRef;
+                        }
+                    }
+                    if ($document->exists) {
+                        $document->save();
+                    }
+                }
+            } catch (\Throwable $e) {
+                self::reportQuietly($e);
+            }
+        }
+
         if ($storedRef !== null && $storedSubject !== null) {
             return [
                 'reference_no' => $storedRef,
@@ -61,11 +88,28 @@ class DocumentMetaService
         }
 
         $reference = $storedRef ?? ($parsed['reference_no'] ?? '—');
+        $subject = $storedSubject ?? ($parsed['subject'] ?? '—');
+        if (($subject === '—' || $subject === '' || DocumentFilenameParser::isUnusableSubject($subject))
+            && ! $document->metaIsManuallyReviewed()) {
+            $nameOnly = DocumentFilenameParser::extractReferenceAndSubject(null, (string) $document->file_name);
+            $nameSubject = self::normalizeStored((string) ($nameOnly['subject'] ?? ''));
+            if ($nameSubject !== null && ! DocumentFilenameParser::isUnusableSubject($nameSubject)) {
+                $subject = $nameSubject;
+                $document->subject = mb_substr($nameSubject, 0, 1000);
+                if ($document->exists) {
+                    try {
+                        $document->save();
+                    } catch (\Throwable $e) {
+                        self::reportQuietly($e);
+                    }
+                }
+            }
+        }
 
         return [
             'reference_no' => $reference,
             'revision_no' => self::rememberRevision($document, $reference === '—' ? null : $reference),
-            'subject' => $storedSubject ?? ($parsed['subject'] ?? '—'),
+            'subject' => $subject === '' ? '—' : $subject,
         ];
     }
 
@@ -213,8 +257,27 @@ class DocumentMetaService
             }
         }
 
-        $subjectNeedsRepair = $storedSubject !== null && DocumentFilenameParser::isUnusableSubject($storedSubject);
+        $subjectNeedsRepair = $storedSubject === null
+            || DocumentFilenameParser::isUnusableSubject($storedSubject);
         $fileName = (string) $document->file_name;
+
+        // Prefer filename Title/Subject when stored Subject is blank/junk (NCR/RFI/MAT names).
+        if ($subjectNeedsRepair) {
+            $fromName = DocumentFilenameParser::extractReferenceAndSubject(null, $fileName);
+            $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));
+            if ($nameSubject !== null && ! DocumentFilenameParser::isUnusableSubject($nameSubject)) {
+                $document->subject = mb_substr($nameSubject, 0, 1000);
+                $storedSubject = $nameSubject;
+                $dirty = true;
+                $subjectNeedsRepair = false;
+            }
+            $nameRef = self::normalizeStored((string) ($fromName['reference_no'] ?? ''));
+            if ($nameRef !== null && ($storedRef === null || DocumentFilenameParser::referenceExtends((string) $storedRef, $nameRef))) {
+                $document->reference_no = mb_substr($nameRef, 0, 255);
+                $storedRef = $nameRef;
+                $dirty = true;
+            }
+        }
 
         // Re-parse page + filename for non-reviewed rows so truncated / sibling /
         // Subject-* codes and junk title-block subjects are corrected on list view.
@@ -228,9 +291,11 @@ class DocumentMetaService
                 $storedRef = $pageRef;
                 $dirty = true;
             }
+            // Do not replace a good filename Title/Subject with Project-header junk from page text.
             if ($pageSubject !== null
                 && ! DocumentFilenameParser::isUnusableSubject($pageSubject)
-                && $pageSubject !== $storedSubject) {
+                && $pageSubject !== $storedSubject
+                && ($storedSubject === null || DocumentFilenameParser::isUnusableSubject($storedSubject))) {
                 $document->subject = mb_substr($pageSubject, 0, 1000);
                 $storedSubject = $pageSubject;
                 $dirty = true;

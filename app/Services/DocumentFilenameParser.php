@@ -2716,7 +2716,8 @@ class DocumentFilenameParser
             return true;
         }
         // Filename revision/status tails must never become Subject.
-        if (preg_match('/Approved\s+as\s+noted|Rejected|Revise\s+and\s+Resubmit/i', $value)) {
+        // Whole-word only — "substandardrejected" must not match "Rejected".
+        if (preg_match('/\bApproved\s+as\s+noted\b|\bRejected\b|\bRevise\s+and\s+Resubmit\b/i', $value)) {
             return true;
         }
         if (preg_match('/^R\.?\d{1,3}\b/i', $value) && preg_match('/Approved|Rejected|\([A-Z]\)/i', $value)) {
@@ -2831,6 +2832,21 @@ class DocumentFilenameParser
         // Drawing issue/status tails: 31076[AA](A), 0001[C4], 11077[CO] (B).
         $name = preg_replace('/\s*\[[A-Z0-9]{1,4}\](?:\s*\([A-Z0-9]{1,4}\))?\s*$/iu', '', $name) ?? $name;
         $name = trim($name);
+
+        // NCR / MIR / RFI: "JH-INF-NCR-PAR-PSC-0001 Pouring substandard… (1)"
+        if (preg_match(
+            '/^((?:[A-Z0-9]+-){2,}(?:NCR|MIR|RFI|MAT|MTS|MST|WIR|SD)(?:-[A-Z0-9]+)+)\s+(.+)$/iu',
+            $name,
+            $m
+        )) {
+            $ref = strtoupper(trim((string) $m[1]));
+            $right = self::cleanFilenameSubject(trim((string) $m[2]));
+            if ($right !== '' && self::looksLikeDescriptiveSubject($right) && ! self::isJunkSubject($right)) {
+                return ['reference_no' => $ref, 'subject' => $right];
+            }
+
+            return ['reference_no' => $ref, 'subject' => ''];
+        }
 
         // CMO-PSP-DS21-MET-000005_00_C-Method Statement for …
         // 1150MAS-P4-LSC-MST-GEN-PSC-PAR-0002_01 - MST for Night Work Plan-B
@@ -3013,7 +3029,8 @@ class DocumentFilenameParser
         if ($value === '' || self::isGenericFormLabel($value) || self::looksLikeRegisterOrRevisionTail($value)) {
             return false;
         }
-        if (preg_match('/Approved\s+as\s+noted|Rejected|Revise\s+and\s+Resubmit/i', $value)) {
+        // Whole-word only — "substandardrejected" must not match "Rejected".
+        if (preg_match('/\bApproved\s+as\s+noted\b|\bRejected\b|\bRevise\s+and\s+Resubmit\b/i', $value)) {
             return false;
         }
         if (preg_match('/^R\.?\d{1,3}\b/i', $value)) {
