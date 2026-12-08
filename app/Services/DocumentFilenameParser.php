@@ -1405,6 +1405,13 @@ class DocumentFilenameParser
             return true;
         }
 
+        // Drawing sheet file (EHLD-PSE-SD-…) must beat project-slug OCR like EDEN-HILLS-001.
+        if (self::looksLikeDrawingSheetRegister($filenameReference)
+            && (self::looksLikeWeakProjectSlugReference($ocrReference)
+                || ! self::looksLikeDrawingSheetRegister($ocrReference))) {
+            return true;
+        }
+
         $ocrParts = array_values(array_filter(explode('-', strtoupper($ocrReference))));
         $fileParts = array_values(array_filter(explode('-', strtoupper($filenameReference))));
         $common = 0;
@@ -1419,6 +1426,36 @@ class DocumentFilenameParser
         // Same project/discipline head, different sheet/document tail → keep the uploaded file.
         return $common >= 3
             && self::filenameHasStructuredRegisterCode(strtoupper($nameWithoutExt));
+    }
+
+    /**
+     * Shop drawing sheet number, e.g. EHLD-PSE-SD-LD-EGL-001.
+     */
+    protected static function looksLikeDrawingSheetRegister(string $reference): bool
+    {
+        $reference = strtoupper(trim($reference));
+        if ($reference === '') {
+            return false;
+        }
+
+        return (bool) preg_match('/-(?:SD|SDR|SDS)-(?:[A-Z0-9]+-)+\d+$/i', $reference)
+            || (bool) preg_match('/^EHLD-(?:[A-Z0-9]+-){2,}\d+$/i', $reference);
+    }
+
+    /**
+     * Project branding slug mistaken for Drawing Number (e.g. EDEN-HILLS-001).
+     */
+    protected static function looksLikeWeakProjectSlugReference(string $reference): bool
+    {
+        $reference = strtoupper(trim($reference));
+        if ($reference === '' || self::looksLikeDrawingSheetRegister($reference)) {
+            return false;
+        }
+
+        return (bool) preg_match('/^[A-Z]{3,}-(?:HILLS|VILLAS|ESTATE|BEACH|BAY|GATE)-\d{1,4}$/i', $reference)
+            || ((bool) preg_match('/^[A-Z]{3,}-[A-Z]{3,}-\d{1,4}$/i', $reference)
+                && substr_count($reference, '-') === 2
+                && ! preg_match('/-(?:SD|MAT|MTS|MIR|RFI|WIR|NCR|MST|EMI)-/i', $reference));
     }
 
     protected static function subjectLooksLikeVendorChrome(string $subject): bool
@@ -2072,15 +2109,27 @@ class DocumentFilenameParser
 
     /**
      * Shop-drawing title block: Drawing Title cell only (not PROJECT / KEY PLAN).
+     * Example: "EXISTING GROUND LEVEL LAYOUT SHEET 01".
      */
     protected static function extractDrawingTitleField(string $normalized): string
     {
         $value = self::fieldValueAfterLabel(
             $normalized,
             '(?:DRAWING\s*TITLE|TITLE\s+OF\s+(?:THE\s+)?DRAWING)\s*[:\-]?\s*',
-            '\b(?:Computer\s+File|KEY\s*PLAN|Drawing\s+(?:No|Number)|Document\s+No|Drawn\s+By|Checked\s+By|Approved\s+By|Scale\s*:|Rev(?:ision)?\s*:|Client|Project\s*:)\b'
+            '\b(?:Computer\s+File|KEY\s*PLAN|Drawing\s+(?:No|Number)|Document\s+No|Drawn\s+By|Checked\s+By|Approved\s+By|Scale\s*:|Rev(?:ision)?\s*:|Client|Project\s*:|COMPUTER\s+FILE\s+REFERENCE)\b'
         );
-        if ($value === '' || self::isJunkSubject($value)) {
+        if ($value === '' || self::isJunkSubject($value) || self::looksLikeProjectHeaderSubject($value)) {
+            // Multiline title blocks often put LAYOUT SHEET on the next line.
+            if (preg_match(
+                '/DRAWING\s*TITLE\s*[:\-]?\s*([A-Z0-9][^\n]{3,80})(?:\R\s*([A-Z0-9][^\n]{2,80}))?/i',
+                $normalized,
+                $m
+            )) {
+                $value = trim($m[1].(isset($m[2]) ? ' '.$m[2] : ''));
+                $value = trim(preg_replace('/\s+/', ' ', $value) ?? $value);
+            }
+        }
+        if ($value === '' || self::isJunkSubject($value) || self::looksLikeProjectHeaderSubject($value)) {
             return '';
         }
 
@@ -2231,7 +2280,10 @@ class DocumentFilenameParser
         }
 
         return (bool) preg_match(
-            '/\b(?:Infrastructure\s+Works|Golf\s+Estates|Jumeirah|Jouri\s+Hills\s+at)\b/i',
+            '/\b(?:Infrastructure\s+Works|Golf\s+Estates|Jumeirah|Jouri\s+Hills|Eden\s+Hills|Luxury\s+Villas(?:\s+Development)?|Villas\s+Development|Public\s+Realm\s+Main\s+Works)\b/i',
+            $value
+        ) || (bool) preg_match(
+            '/^(?:[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,4}\s+Development)$/u',
             $value
         );
     }

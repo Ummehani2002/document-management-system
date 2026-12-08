@@ -295,7 +295,7 @@ Rules for reference_no:
   - NEVER use DRAWING NO / Drawing Number from a table row (example: EHLD-PSE-SD-HL-SST-001) when a Ref. No / Reference No field exists.
   - Shop Drawing Submittal cover sheets: reference_no = header Ref. No only. Table DRAWING NO is NOT the document reference.
   - MATERIAL APPROVAL forms: reference_no = Reference No. field only.
-  - Only when there is no Ref. No / Reference No / Document No / Submittal Ref on the page (standalone drawing title block) may you use Drawing Number.
+  - Standalone drawing title block (DRAWING TITLE + DRAWING NUMBER cells, no submittal Ref. No): reference_no MUST be DRAWING NUMBER (example: EHLD-PSE-SD-LD-EGL-001). NEVER use COMPUTER FILE REFERENCE NUMBER (… .DWG). NEVER use PROJECT code alone (PSE20241028). NEVER invent project slugs like EDEN-HILLS-001.
 - On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
 - On a MATERIAL SUBMITTAL, reference_no MUST be Document No or Doc Trans No only (example: DHE-I-080-PSE-MTS-IRR-018). Never prefix with REQUIRED / Action Required / For Approval. Never append Contract Title or Contract No.
 - On an NCR / NON-CONFORMANCE REPORT, reference_no MUST be NCR Ref No (example: JH-INF-NCR-PAR-PSC-0001).
@@ -311,6 +311,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - contract_title = Contract Title value only (NOT Contract No).
 - subject = DMS Subject. Prefer title (Title / Subject / Number & Title), then description, then contract_title.
 - Shop Drawing Submittal: title AND subject MUST be the value of "Shop Drawing(s) Number & Title" (example: "Shop Drawings for Hardscape Shade Structure Layouts"). NEVER use a table TITLE cell like "Shade Structure Layout Sheet 01". NEVER use DRAWING NO as subject.
+- Standalone shop drawing title block: title AND subject MUST be DRAWING TITLE (join wrapped lines; example: "EXISTING GROUND LEVEL LAYOUT SHEET 01"). NEVER use PROJECT name (example: "Eden Hills Luxury Villas Development"), client, consultant, or computer file name as subject.
 - MATERIAL APPROVAL: subject is the works/package title under the banner when present; NEVER use only the words "MATERIAL APPROVAL" as subject if a longer title exists below/near Reference No.
 - For NCR / NON-CONFORMANCE REPORT: title AND subject MUST be the Title / Subject cell (example: "Pouring substandard/rejected concrete for precast stormwater/drainage gullies"). NEVER use Project, Client, Consultant, or Contractor as subject.
 - For MATERIAL SUBMITTAL: description MUST be the Description column material text. Stop before Manu/Supplier. Do NOT use Contract Title / Project as subject when Description exists. Do NOT prefix reference_no with SERIES.
@@ -328,7 +329,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - MIR description="Picnic table Round"
   - Shop Drawing Submittal → reference_no=PSE20241028-EHV-SD-HLS-0004 (Ref. No), subject="Shop Drawings for Hardscape Shade Structure Layouts" (Number & Title). NOT EHLD-PSE-SD-HL-SST-001.
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
-  - Standalone drawing title block (no Ref. No) → Drawing Number + Drawing Title
+  - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 (DRAWING NUMBER), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development", NOT the .DWG file name.
   - Letter SUBJECT → letter subject line
   - Email attachment packet: page1 WTRAN ignored; page2 EI → reference_no=1TB02012-012C20-AMA-EMI-CM-0002 (Aconex Ref), subject="Instruction to Commence Layerworks to walkways, pathways and decking areas" (Subject row). NOT "Employer Instruction (EI) Form".
 PROMPT;
@@ -442,8 +443,13 @@ PROMPT;
         }
 
         $reference = str_replace(['–', '—', '−'], '-', $reference);
+        $reference = preg_replace('/\.(?:DWG|PDF|DXF)\s*$/i', '', $reference) ?? $reference;
         // Mail workflow numbers are not the filed document reference.
         if (preg_match('/-WTRAN-|-EMPI-/i', $reference)) {
+            return '';
+        }
+        // Project branding slug is not Drawing Number.
+        if (preg_match('/^[A-Z]{3,}-(?:HILLS|VILLAS|ESTATE|BEACH|BAY|GATE)-\d{1,4}$/i', $reference)) {
             return '';
         }
         $reference = preg_replace(
@@ -563,6 +569,10 @@ PROMPT;
             if (preg_match('/^(?:employers?|engineers?)\s+instruction(?:\s*\(\s*ei\s*\))?(?:\s+form)?$/i', $candidate)) {
                 continue;
             }
+            if (preg_match('/\b(?:Eden\s+Hills|Luxury\s+Villas|Villas\s+Development)\b/i', $candidate)
+                && ! preg_match('/\b(?:LAYOUT|SHEET|GROUND\s+LEVEL|SHADE|STRUCTURE|EXISTING)\b/i', $candidate)) {
+                continue;
+            }
             if ($this->looksLikeContractTitleFragment($candidate) || $this->looksLikeProjectOrPartyField($candidate)) {
                 continue;
             }
@@ -658,8 +668,8 @@ PROMPT;
         if (preg_match('/\b(?:Pouring|Clarification|Inspection\s+request|Material\s+Submittal\s+for)\b/i', $value)) {
             return false;
         }
-        if (preg_match('/\b(?:Infrastructure\s+Works|Golf\s+Estates|Jumeirah|Jouri\s+Hills)\b/i', $value)
-            && ! preg_match('/\b(?:Pouring|substandard|rejected|concrete|gullies)\b/i', $value)) {
+        if (preg_match('/\b(?:Infrastructure\s+Works|Golf\s+Estates|Jumeirah|Jouri\s+Hills|Eden\s+Hills|Luxury\s+Villas)\b/i', $value)
+            && ! preg_match('/\b(?:Pouring|substandard|rejected|concrete|gullies|LAYOUT|SHEET|GROUND\s+LEVEL)\b/i', $value)) {
             return true;
         }
         if (preg_match('/^(?:ARADA|Parsons(?:\s+Overseas)?(?:\s+Limited)?|Proscape(?:\s+LLC)?|KEO(?:\s+INTERNATIONAL)?(?:\s+CONSULTANTS)?)$/i', $value)) {
