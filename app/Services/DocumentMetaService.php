@@ -417,11 +417,19 @@ class DocumentMetaService
             'subject' => $ai['subject'] ?? null,
         ], 'ai');
 
+        $aiRevision = self::normalizeStored((string) ($ai['revision_no'] ?? ''));
+        if ($aiRevision !== null && ! $document->metaIsManuallyReviewed()) {
+            $document->revision_no = mb_substr($aiRevision, 0, 16);
+            $document->save();
+            $meta['revision_no'] = $aiRevision;
+        }
+
         $folder = trim((string) ($ai['folder'] ?? ''));
 
         return [
             'reference_no' => $meta['reference_no'],
             'subject' => $meta['subject'],
+            'revision_no' => $meta['revision_no'] ?? (self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—'),
             'folder' => $folder !== '' && $folder !== '—' ? $folder : null,
             'meta_confidence' => $meta['meta_confidence'],
             'needs_review' => $meta['needs_review'],

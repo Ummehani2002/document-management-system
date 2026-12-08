@@ -1433,11 +1433,21 @@ class DocumentFilenameParser
         }
 
         $stripped = preg_replace(
-            '/^(?:NUMBER|REFERENCE|DOCUMENT|DRAWING|NO|DOC)\s*[-_\/.]?\s*/i',
+            '/^(?:REQUIRED|ACTION\s*REQUIRED|NUMBER|REFERENCE|DOCUMENT|DRAWING|NO|DOC)\s*[-_\/.]?\s*/i',
             '',
             $reference
         ) ?? $reference;
         $stripped = trim($stripped);
+
+        // Drop Contract Title / second code glued after a typed register serial.
+        if (preg_match(
+            '/((?:[A-Z0-9]+-){2,}(?:MTS|MAT|MAR|MIR|MST|MET|RFI|WIR|SD|SDR|SDS|MS)-(?:[A-Z]+-)*\d+)/i',
+            $stripped,
+            $typed
+        )) {
+            return strtoupper($typed[1]);
+        }
+
         if ($stripped !== '' && self::looksLikeFormReference($stripped)) {
             return strtoupper($stripped);
         }
