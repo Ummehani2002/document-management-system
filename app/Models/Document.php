@@ -106,11 +106,16 @@ class Document extends Model
 
         if ($source === 'ai') {
             $subject = trim((string) ($this->subject ?? ''));
+            $reference = trim((string) ($this->reference_no ?? ''));
             if ($subject === '' || $subject === '—') {
                 return false;
             }
             // Form-banner junk (e.g. "Employer Instruction (EI) Form") stays unlocked.
             if (\App\Services\DocumentFilenameParser::isUnusableSubject($subject)) {
+                return false;
+            }
+            // Mail WTRAN/EMPI must never lock — replace with attachment Document No.
+            if (preg_match('/-WTRAN-|-EMPI-/i', $reference)) {
                 return false;
             }
 

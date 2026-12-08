@@ -260,22 +260,30 @@ class DocumentMetaService
         $subjectNeedsRepair = $storedSubject === null
             || DocumentFilenameParser::isUnusableSubject($storedSubject);
         $fileName = (string) $document->file_name;
+        $mailWorkflowRef = $storedRef !== null && (bool) preg_match('/-WTRAN-|-EMPI-/i', $storedRef);
 
-        // Prefer filename Title/Subject when stored Subject is blank/junk (NCR/RFI/MAT names).
-        if ($subjectNeedsRepair) {
+        // Always replace Aconex mail WTRAN/EMPI with the attachment Document No from the filename.
+        if ($mailWorkflowRef || $subjectNeedsRepair || $storedRef === null) {
             $fromName = DocumentFilenameParser::extractReferenceAndSubject(null, $fileName);
-            $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));
-            if ($nameSubject !== null && ! DocumentFilenameParser::isUnusableSubject($nameSubject)) {
-                $document->subject = mb_substr($nameSubject, 0, 1000);
-                $storedSubject = $nameSubject;
-                $dirty = true;
-                $subjectNeedsRepair = false;
-            }
             $nameRef = self::normalizeStored((string) ($fromName['reference_no'] ?? ''));
-            if ($nameRef !== null && ($storedRef === null || DocumentFilenameParser::referenceExtends((string) $storedRef, $nameRef))) {
+            if ($nameRef !== null
+                && ! preg_match('/-WTRAN-|-EMPI-/i', $nameRef)
+                && ($mailWorkflowRef
+                    || $storedRef === null
+                    || DocumentFilenameParser::referenceExtends((string) $storedRef, $nameRef))) {
                 $document->reference_no = mb_substr($nameRef, 0, 255);
                 $storedRef = $nameRef;
                 $dirty = true;
+                $mailWorkflowRef = false;
+            }
+            if ($subjectNeedsRepair) {
+                $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));
+                if ($nameSubject !== null && ! DocumentFilenameParser::isUnusableSubject($nameSubject)) {
+                    $document->subject = mb_substr($nameSubject, 0, 1000);
+                    $storedSubject = $nameSubject;
+                    $dirty = true;
+                    $subjectNeedsRepair = false;
+                }
             }
         }
 
@@ -286,7 +294,10 @@ class DocumentMetaService
             $fromPage = DocumentFilenameParser::extractReferenceAndSubject($pageText, $fileName);
             $pageRef = self::normalizeStored((string) ($fromPage['reference_no'] ?? ''));
             $pageSubject = self::normalizeStored((string) ($fromPage['subject'] ?? ''));
-            if ($pageRef !== null && $pageRef !== $storedRef) {
+            if ($pageRef !== null
+                && $pageRef !== $storedRef
+                && ! preg_match('/-WTRAN-|-EMPI-/i', $pageRef)
+                && ! ($storedRef !== null && preg_match('/-EMI-/i', $storedRef) && ! preg_match('/-EMI-/i', $pageRef))) {
                 $document->reference_no = mb_substr($pageRef, 0, 255);
                 $storedRef = $pageRef;
                 $dirty = true;

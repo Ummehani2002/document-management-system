@@ -3033,9 +3033,25 @@ class DocumentFilenameParser
         $name = preg_replace('/\s*\[[A-Z0-9]{1,4}\](?:\s*\([A-Z0-9]{1,4}\))?\s*$/iu', '', $name) ?? $name;
         $name = trim($name);
 
-        // NCR / MIR / RFI: "JH-INF-NCR-PAR-PSC-0001 Pouring substandard… (1)"
+        // EI / EMI attachment: 1TB02012-012C20-AMA-EMI-CM-0002-C0_Employer's Instruction_…
+        // Keep trailing -C0 / -C1 as part of the document reference (not WTRAN).
         if (preg_match(
-            '/^((?:[A-Z0-9]+-){2,}(?:NCR|MIR|RFI|MAT|MTS|MST|WIR|SD)(?:-[A-Z0-9]+)+)\s+(.+)$/iu',
+            '/^((?:[A-Z0-9]+-){2,}EMI(?:-[A-Z0-9]+)*-\d+(?:-C\d)?)\s*[_\-]\s*(.+)$/iu',
+            $name,
+            $m
+        )) {
+            $ref = strtoupper(trim((string) $m[1]));
+            $right = self::cleanFilenameSubject(trim(str_replace('_', ' ', (string) $m[2])));
+            if ($right !== '' && self::looksLikeDescriptiveSubject($right) && ! self::isJunkSubject($right)) {
+                return ['reference_no' => $ref, 'subject' => $right];
+            }
+
+            return ['reference_no' => $ref, 'subject' => ''];
+        }
+
+        // NCR / MIR / RFI / EMI: "JH-INF-NCR-PAR-PSC-0001 Pouring…" / "…-EMI-CM-0002 - EI Subject…"
+        if (preg_match(
+            '/^((?:[A-Z0-9]+-){2,}(?:NCR|MIR|RFI|MAT|MTS|MST|WIR|SD|EMI)(?:-[A-Z0-9]+)+)\s+(.+)$/iu',
             $name,
             $m
         )) {

@@ -287,8 +287,8 @@ Rules for folder (choose exactly one from the list):
 
 Rules for reference_no:
 - Aconex/email PAGE 1 is often only the mail/attachment cover. Do NOT use AMA…-WTRAN-… or AMA…-EMPI-… as reference_no for the filed document.
-- On an Aconex mail cover, prefer Document No from the attachments table (example: 1TB02012-012C20-AMA-EMI-CM-0002). If this page has only MAIL NUMBER / WTRAN REFERENCE NUMBER, leave reference_no empty.
-- On the attached Employer's Instruction / form page, reference_no MUST be the document Document No / EI No / Ref No (example: 1TB02012-012C20-AMA-EMI-CM-0002), never the mail WTRAN number.
+- On an Aconex mail cover, prefer Document No from the attachments table / filename (example: 1TB02012-012C20-AMA-EMI-CM-0002-C0). Keep trailing -C0/-C1. If this page has only MAIL NUMBER / WTRAN REFERENCE NUMBER (AMA02012-WTRAN-180892), leave reference_no empty — never use WTRAN.
+- On the attached Employer's Instruction / form page, reference_no MUST be the document Document No / Aconex Ref / EI No (example: 1TB02012-012C20-AMA-EMI-CM-0002 or …-0002-C0), never the mail WTRAN number AMA02012-WTRAN-180892.
 - Do not return the mail number (EMPI) as reference_no.
 - CRITICAL — Ref. No vs Drawing No:
   - When the form has a header field labeled Ref. No / Reference No / Ref. No., reference_no MUST be THAT value (example: PSE20241028-EHV-SD-HLS-0004 or PSE20241019-PRS-MAT-HLS-0001).
@@ -331,7 +331,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
   - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER EHLD-PSE-SD-LD-EGL-001.DWG (drop .DWG), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development".
   - Letter SUBJECT → letter subject line
-  - Email attachment packet: page1 WTRAN ignored; page2 EI → reference_no=1TB02012-012C20-AMA-EMI-CM-0002 (Aconex Ref), subject="Instruction to Commence Layerworks to walkways, pathways and decking areas" (Subject row). NOT "Employer Instruction (EI) Form".
+  - Email attachment packet: page1 AMA02012-WTRAN-180892 ignored; reference_no=1TB02012-012C20-AMA-EMI-CM-0002-C0 from attachment Document No / filename; subject from EI Subject row. NOT WTRAN.
 PROMPT;
 
         try {
@@ -460,6 +460,15 @@ PROMPT;
         // Drop trailing revision glued onto Submittal Ref: …-001 R1 / …-001R1
         $reference = preg_replace('/[\s\-]*R\.?\s*\d{1,2}\s*$/i', '', $reference) ?? $reference;
         $reference = preg_replace('/\s+/', '', $reference) ?? $reference;
+
+        // EI Document No with optional -C0 (never AMA…-WTRAN-…).
+        if (preg_match(
+            '/\b((?:[A-Z0-9]+-){2,}EMI(?:-[A-Z0-9]+)*-\d+(?:-C\d)?)\b/i',
+            $reference,
+            $match
+        )) {
+            return strtoupper($match[1]);
+        }
 
         // Prefer cover Ref. No style (PSE20241028-EHV-SD-…) over sheet Drawing No (EHLD-PSE-SD-…).
         if (preg_match(
