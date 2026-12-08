@@ -856,42 +856,56 @@ class DocumentController extends Controller
                 return $document;
             });
 
-            // Instantly fill blank Subject from filename / Title text, then let AI refine.
+            // Light filename seed only (no vision/ProcessOCR here — that caused Search 500/OOM).
             $backfilled = 0;
             foreach ($collection as $document) {
                 if ($backfilled >= 5) {
                     break;
                 }
-                if ($document->metaIsManuallyReviewed()) {
-                    continue;
-                }
-                $subject = trim((string) ($document->subject ?? ''));
-                if ($subject !== '' && $subject !== '—'
-                    && ! DocumentFilenameParser::isUnusableSubject($subject)) {
-                    continue;
-                }
-                if (! preg_match('/\.pdf$/i', (string) $document->file_name)) {
-                    continue;
-                }
-
-                $seeded = app(DocumentMetaService::class)->syncFromText(
-                    $document,
-                    $document->ocr_text,
-                    null,
-                    'ai'
-                );
-                $seedSubject = trim((string) ($seeded['subject'] ?? ''));
-                if ($seedSubject !== '' && $seedSubject !== '—') {
-                    $document->subject = $seedSubject;
-                    if (! empty($seeded['reference_no']) && $seeded['reference_no'] !== '—') {
-                        $document->reference_no = $seeded['reference_no'];
+                try {
+                    if ($document->metaIsManuallyReviewed()) {
+                        continue;
                     }
-                }
+                    $subject = trim((string) ($document->subject ?? ''));
+                    if ($subject !== '' && $subject !== '—'
+                        && ! DocumentFilenameParser::isUnusableSubject($subject)) {
+                        continue;
+                    }
+                    if (! preg_match('/\.pdf$/i', (string) $document->file_name)) {
+                        continue;
+                    }
 
-                if (app(FormFieldVisionExtractor::class)->enabled()) {
-                    $this->dispatchProcessOcr((int) $document->id, (bool) $document->folder_locked);
+                    $parsed = DocumentFilenameParser::extractReferenceAndSubject(
+                        null,
+                        (string) $document->file_name
+                    );
+                    $seedSubject = trim((string) ($parsed['subject'] ?? ''));
+                    $seedRef = trim((string) ($parsed['reference_no'] ?? ''));
+                    if ($seedSubject === '' || $seedSubject === '—'
+                        || DocumentFilenameParser::isUnusableSubject($seedSubject)) {
+                        continue;
+                    }
+
+                    $updates = [
+                        'subject' => mb_substr($seedSubject, 0, 1000),
+                        'needs_review' => false,
+                    ];
+                    if ($seedRef !== '' && $seedRef !== '—') {
+                        $updates['reference_no'] = mb_substr($seedRef, 0, 255);
+                    }
+                    Document::whereKey($document->id)->update($updates);
+                    $document->subject = $updates['subject'];
+                    if (isset($updates['reference_no'])) {
+                        $document->reference_no = $updates['reference_no'];
+                    }
+                    $document->needs_review = false;
+                    $backfilled++;
+                } catch (\Throwable $e) {
+                    \Log::warning('Search subject seed failed', [
+                        'document_id' => $document->id ?? null,
+                        'error' => $e->getMessage(),
+                    ]);
                 }
-                $backfilled++;
             }
         }
 
