@@ -93,17 +93,19 @@ Rules for reference_no:
 - On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
 - On a MATERIAL SUBMITTAL, reference_no MUST be Document No or Doc Trans No only (example: DHE-I-080-PSE-MTS-IRR-018). Never prefix with REQUIRED / Action Required / For Approval. Never append Contract Title or Contract No.
 
-Rules for subject (applies to EVERY document type — store Title / Description in Subject):
+Rules for subject (applies to EVERY document type — store Title / Description / Contract Title in Subject):
 - Subject MUST come from a labeled field on page 1. Read by FIELD NAME, not by guessing from the form header or filename.
-- Look for these labels (same meaning, any casing/spacing): Title / Subject, Title & Description, Title / Description, Title Description, Subject, Description, Material Title, Drawing Title, Method Statement Title, Materials for Inspection, Description of Materials for Inspection, Description of Works to be inspected and /or tested, Description of Works.
-- Prefer the most specific filled value in this order when several exist: Title / Subject (or Title & Description / Title / Description) → Subject → Description / Material Title / Drawing Title / Method Statement Title → Materials for Inspection / Description of Works.
-- Copy the filled VALUE next to or under that label — one clean line. Do not leave subject empty when any of those fields has text.
-- NEVER use Contract Title, Contract No, Project Title, Project Name, Client, Contractor, From, To, KEY PLAN, PO Box, phone, website, folder type name, or revision/status text (e.g. "R.00 (B)_Approved as noted") as subject.
+- Look for these labels (same meaning, any casing/spacing): Title / Subject, Title & Description, Title / Description, Title Description, Subject, Description, Material Title, Drawing Title, Method Statement Title, Materials for Inspection, Description of Materials for Inspection, Description of Works to be inspected and /or tested, Description of Works, Contract Title.
+- Prefer the most specific filled value in this order when several exist: Title / Subject (or Title & Description / Title / Description) → Subject → Description / Material Title / Drawing Title / Method Statement Title → Materials for Inspection / Description of Works → Contract Title.
+- Contract Title IS a valid subject source. Example value: "DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works". If Description / Title / Subject is also filled, prefer that; if those are blank, use Contract Title. Never leave subject empty when Contract Title has text.
+- Copy the filled VALUE next to or under that label — one clean line. Join wrapped Contract Title lines into one subject line.
+- NEVER use Contract No alone, Project Name (when a separate Contract Title / Description exists), Client, Contractor, From, To, KEY PLAN, PO Box, phone, website, folder type name, or revision/status text (e.g. "R.00 (B)_Approved as noted") as subject.
 - NEVER use DRAWING NO. table rows as subject on RFI / correspondence (those are references, not Title/Subject).
-- NEVER paste the long body letter ("With reference to the above…", checklist Yes/No rows, Manu/Supplier, Intended Use, Action Required, photo captions) unless no Title/Subject/Description field exists at all.
+- NEVER paste the long body letter ("With reference to the above…", checklist Yes/No rows, Manu/Supplier, Intended Use, Action Required, photo captions) unless no Title/Subject/Description/Contract Title field exists at all.
 - Examples that MUST work the same way on every form:
   - RFI Title / Subject → "PA13 Zone 1 – Clarification for Type of kerb…"
-  - Material Submittal Description → "Material Submittal for 16 MM Compression fittings 600 series"
+  - Material Submittal Description → "Material Submittal for 16 MM Compression fittings 600 series" (else Contract Title if Description is blank)
+  - Material Submittal Contract Title → "DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works"
   - MIR Materials for Inspection → "Picnic table Round"
   - Shop Drawing Drawing Title → "SHADE STRUCTURE LAYOUT (SHEET 02 OF 02)"
   - Inspection Request Description of Works → "Inspection request for Excavation of Palm tree pits…"
