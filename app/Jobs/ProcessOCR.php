@@ -153,7 +153,7 @@ class ProcessOCR implements ShouldQueue
                         );
                     }
                     $visionApplied = true;
-                    \Log::info('ProcessOCR vision page-1 applied', [
+                    \Log::info('ProcessOCR vision page applied', [
                         'document_id' => $document->id,
                         'reference_no' => $fromAi['reference_no'] ?? null,
                         'subject' => mb_substr((string) ($fromAi['subject'] ?? ''), 0, 120),

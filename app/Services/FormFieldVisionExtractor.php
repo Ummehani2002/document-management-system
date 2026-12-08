@@ -6,8 +6,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Vision LLM extraction of Reference No + Subject (Description/Title) from page-1 form images.
- * Used when Tesseract misses italic filled values on scanned PDFs.
+ * Vision LLM extraction of Reference No + Subject (Description/Title) from form page images.
+ * Reads page 1 first; retries page 2 when Subject/Ref are on the next sheet
+ * (e.g. stamp/comments on page 1, CONSULTANT'S REVIEW Subject on page 2).
  */
 class FormFieldVisionExtractor
 {
@@ -19,7 +20,7 @@ class FormFieldVisionExtractor
     }
 
     /**
-     * Render page 1 of a local PDF and extract form fields via vision.
+     * Render page 1 (and page 2 when needed) of a local PDF and extract form fields via vision.
      *
      * @return array{folder:string, reference_no:string, subject:string, ocr_text:string}|null
      */
@@ -29,19 +30,141 @@ class FormFieldVisionExtractor
             return null;
         }
 
-        $image = app(PdfFirstPageOcrService::class)->firstPageImageBase64($pdfPath);
+        $pdfOcr = app(PdfFirstPageOcrService::class);
+        $image = $pdfOcr->pageImageBase64($pdfPath, 1);
         if ($image === null) {
             return null;
         }
 
-        return $this->extractFromImageBase64($image['base64'], $image['mime'], $pageTextHint);
+        $result = $this->extractFromImageBase64($image['base64'], $image['mime'], $pageTextHint, 1);
+        if (! $this->needsSecondPage($result, $pageTextHint)) {
+            return $result;
+        }
+
+        $image2 = $pdfOcr->pageImageBase64($pdfPath, 2);
+        if ($image2 === null) {
+            return $result;
+        }
+
+        $result2 = $this->extractFromImageBase64($image2['base64'], $image2['mime'], $pageTextHint, 2);
+        $merged = $this->preferRicherResult($result, $result2);
+        if (is_array($merged)) {
+            Log::info('FormFieldVisionExtractor used page 2', [
+                'page1_subject' => mb_substr((string) ($result['subject'] ?? ''), 0, 80),
+                'page2_subject' => mb_substr((string) ($result2['subject'] ?? ''), 0, 80),
+                'merged_subject' => mb_substr((string) ($merged['subject'] ?? ''), 0, 120),
+                'merged_reference' => $merged['reference_no'] ?? null,
+            ]);
+        }
+
+        return $merged;
+    }
+
+    /**
+     * @param  array{folder?:string, reference_no?:string, subject?:string, ocr_text?:string}|null  $result
+     */
+    protected function needsSecondPage(?array $result, ?string $pageTextHint): bool
+    {
+        if ($result === null) {
+            return true;
+        }
+
+        $subject = trim((string) ($result['subject'] ?? ''));
+        $reference = trim((string) ($result['reference_no'] ?? ''));
+        $subjectBlank = $subject === '' || $subject === '—'
+            || DocumentFilenameParser::isUnusableSubject($subject);
+        $referenceBlank = $reference === '' || $reference === '—';
+
+        if ($subjectBlank) {
+            return true;
+        }
+
+        $hint = (string) $pageTextHint;
+        $looksLikeStampCover = (bool) preg_match(
+            '/Approved\s+As\s+noted|Not\s+Approved\s*-\s*Resubmit|CONSULTANT\s*\(PM\)\s*COMMENTS|For\s+and\s+on\s+Behalf\s+of/i',
+            $hint.' '.$subject.' '.(string) ($result['ocr_text'] ?? '')
+        );
+        $hintHasPage2Fields = (bool) preg_match(
+            '/CONSULTANT\'?S?\s+REVIEW|Submittal\s+Ref|SUBJECT\s*[:]/i',
+            $hint
+        );
+
+        return $looksLikeStampCover && ($referenceBlank || $hintHasPage2Fields);
+    }
+
+    /**
+     * @param  array{folder?:string, reference_no?:string, subject?:string, revision_no?:string, ocr_text?:string}|null  $primary
+     * @param  array{folder?:string, reference_no?:string, subject?:string, revision_no?:string, ocr_text?:string}|null  $secondary
+     * @return array{folder:string, reference_no:string, subject:string, ocr_text:string}|null
+     */
+    protected function preferRicherResult(?array $primary, ?array $secondary): ?array
+    {
+        if ($secondary === null) {
+            return $primary;
+        }
+        if ($primary === null) {
+            return $secondary;
+        }
+
+        $pick = static function (string $a, string $b): string {
+            $a = trim($a);
+            $b = trim($b);
+            $aBad = $a === '' || $a === '—';
+            $bBad = $b === '' || $b === '—';
+            if ($aBad && ! $bBad) {
+                return $b;
+            }
+            if (! $aBad && $bBad) {
+                return $a;
+            }
+            if (! $aBad && ! $bBad && mb_strlen($b) > mb_strlen($a) + 8) {
+                return $b;
+            }
+
+            return $aBad ? '—' : $a;
+        };
+
+        $subject = $pick((string) ($primary['subject'] ?? ''), (string) ($secondary['subject'] ?? ''));
+        if (($subject === '' || $subject === '—' || DocumentFilenameParser::isUnusableSubject($subject))
+            && trim((string) ($secondary['subject'] ?? '')) !== ''
+            && trim((string) ($secondary['subject'] ?? '')) !== '—'
+            && ! DocumentFilenameParser::isUnusableSubject((string) $secondary['subject'])) {
+            $subject = (string) $secondary['subject'];
+        }
+
+        $reference = $pick((string) ($primary['reference_no'] ?? ''), (string) ($secondary['reference_no'] ?? ''));
+        $revision = $pick((string) ($primary['revision_no'] ?? '—'), (string) ($secondary['revision_no'] ?? '—'));
+        $folder = $pick((string) ($primary['folder'] ?? ''), (string) ($secondary['folder'] ?? ''));
+        if ($folder === '—' || $folder === 'Other') {
+            $alt = trim((string) ($secondary['folder'] ?? ''));
+            if ($alt !== '' && $alt !== '—' && $alt !== 'Other') {
+                $folder = $alt;
+            }
+        }
+
+        $ocr = trim(implode("\n", array_filter([
+            (string) ($primary['ocr_text'] ?? ''),
+            (string) ($secondary['ocr_text'] ?? ''),
+        ])));
+
+        return [
+            'folder' => $folder !== '' ? $folder : '—',
+            'reference_no' => $reference !== '' ? $reference : '—',
+            'subject' => $subject !== '' ? $subject : '—',
+            'revision_no' => $revision !== '' ? $revision : '—',
+            'ocr_text' => $ocr,
+        ];
     }
 
     /**
      * @return array{folder:string, reference_no:string, subject:string, ocr_text:string}|null
      */
-    public function extractFromImageBase64(string $base64, string $mime = 'image/jpeg', ?string $pageTextHint = null): ?array
-    {
+    public function extractFromImageBase64(
+        string $base64,
+        string $mime = 'image/jpeg',
+        ?string $pageTextHint = null,
+        int $pageNumber = 1
+    ): ?array {
         if (! $this->enabled()) {
             return null;
         }
@@ -65,17 +188,19 @@ class FormFieldVisionExtractor
             $hint = mb_substr($hint, 0, 3500);
         }
         $hintBlock = $hint !== ''
-            ? "\n\nOptional page-1 text extract (use to find labels like Title / Subject or Description; still verify against the image):\n\"\"\"\n{$hint}\n\"\"\"\n"
+            ? "\n\nOptional text extract from early pages (use to find labels like Title / Subject, Subject, Submittal Ref, or Description; still verify against the image):\n\"\"\"\n{$hint}\n\"\"\"\n"
             : '';
+        $pageLabel = max(1, $pageNumber);
 
         $prompt = <<<PROMPT
-You are an AI vision reader for page 1 of a construction document form for a Document Management System.
+You are an AI vision reader for page {$pageLabel} of a construction document for a Document Management System.
+Some packets put only stamps/comments on page 1 and put Submittal Ref + Subject on page 2 (CONSULTANT'S REVIEW). Read THIS page image.
 You decide Reference, Subject/Description, Revision, and Folder from the form image (AI first — not filename guessing).{$hintBlock}
 
 Return ONLY valid JSON with these keys:
 {
   "folder": "one folder name from this exact list: {$folderChoices}",
-  "reference_no": "Document No / Doc Trans No / REFERENCE NUMBER / IR Ref No / Submittal No / Ref No / MIR No. Never use MAIL NUMBER when REFERENCE NUMBER is present. Never glue Action Required or Contract Title into this value.",
+  "reference_no": "Document No / Doc Trans No / REFERENCE NUMBER / IR Ref No / Submittal No / Submittal Ref / Ref No / MIR No. Never use MAIL NUMBER when REFERENCE NUMBER is present. Never glue Action Required or Contract Title into this value.",
   "description": "Value of Description / Material Title / Materials for Inspection / Description of Works / Drawing Title (material or works text only). Empty string if missing.",
   "title": "Value of Title / Subject or Title / Description or Subject line. Empty string if missing.",
   "contract_title": "Value of Contract Title exactly as printed (join wrapped lines). Example: DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works. Empty string if missing.",
@@ -105,9 +230,12 @@ Rules for reference_no:
 - On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
 - On a MATERIAL SUBMITTAL, reference_no MUST be Document No or Doc Trans No only (example: DHE-I-080-PSE-MTS-IRR-018). Never prefix with REQUIRED / Action Required / For Approval. Never append Contract Title or Contract No.
 - On an NCR / NON-CONFORMANCE REPORT, reference_no MUST be NCR Ref No (example: JH-INF-NCR-PAR-PSC-0001).
+- On CONSULTANT'S REVIEW / shop drawing review sheets, reference_no MUST be Submittal Ref (example: UNEC-PJA-SDS-INF-FRN-001). Revision may be the trailing R1 / R.01 beside it.
 
 Rules for description / title / contract_title / subject (EVERY document type):
-- Always fill the separate keys when those labels exist on page 1. Read by FIELD NAME.
+- Always fill the separate keys when those labels exist on THIS page. Read by FIELD NAME.
+- CONSULTANT'S REVIEW header tables: title AND subject MUST be the Subject row (example: "Sewerage Network General Layout Plan for Frond K"). Project / Contract rows are NOT subject.
+- Stamp-only pages (STATUS Approved / Approved As noted / signatures) often have no Subject — leave subject empty rather than inventing one.
 - On grid/table forms the VALUE is often in the cell UNDER or BESIDE the label. Read both layouts.
 - description = Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works (NOT Project / Client).
 - title = Title / Subject, Title & Description, Title / Description, or Subject: line (value beside or below the label).
@@ -238,11 +366,14 @@ PROMPT;
             return '';
         }
 
+        $reference = str_replace(['–', '—', '−'], '-', $reference);
         $reference = preg_replace(
-            '/^(?:REQUIRED|SERIES|ACTION\s*REQUIRED|FOR\s+APPROVAL|FOR\s+REVIEW|DOCUMENT\s*NO\.?|DOC\s*TRANS\s*NO\.?|REF(?:ERENCE)?(?:\s*NO\.?)?)\s*[-_:]?\s*/i',
+            '/^(?:REQUIRED|SERIES|ACTION\s*REQUIRED|FOR\s+APPROVAL|FOR\s+REVIEW|DOCUMENT\s*NO\.?|DOC\s*TRANS\s*NO\.?|SUBMITTAL\s*REF\.?|REF(?:ERENCE)?(?:\s*NO\.?)?)\s*[-_:]?\s*/i',
             '',
             $reference
         ) ?? $reference;
+        // Drop trailing revision glued onto Submittal Ref: …-001 R1 / …-001R1
+        $reference = preg_replace('/[\s\-]*R\.?\s*\d{1,2}\s*$/i', '', $reference) ?? $reference;
         $reference = preg_replace('/\s+/', '', $reference) ?? $reference;
 
         // Prefer a typed register ending in a serial (ignore junk prefixes like SERIES-).

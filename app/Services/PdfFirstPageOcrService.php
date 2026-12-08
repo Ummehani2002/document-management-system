@@ -84,7 +84,8 @@ class PdfFirstPageOcrService
             ! $this->textYieldsFormSubject($text)
             && ($this->shouldSupplementWithOcr($text) || $this->looksLikeSubjectForm($text) || trim($text) === '')
         ) {
-            $ocr = $this->extractWithLocalOcr($pdfPath, 1);
+            // Page 2 often holds Subject / Submittal Ref on Consultant Review sheets.
+            $ocr = $this->extractWithLocalOcr($pdfPath, 2);
             $text = $this->mergeText($text, $ocr);
         }
 
@@ -96,31 +97,40 @@ class PdfFirstPageOcrService
     }
 
     /**
-     * Extract text from the first page of the PDF at $pdfPath (local file path).
-     */
-    /**
      * Render page 1 to a PNG/JPEG payload for vision extraction.
      *
      * @return array{base64:string, mime:string}|null
      */
     public function firstPageImageBase64(string $pdfPath): ?array
     {
+        return $this->pageImageBase64($pdfPath, 1);
+    }
+
+    /**
+     * Render a specific PDF page for vision extraction (1-based).
+     * Used when Consultant Review / stamp sheets put Subject on page 2.
+     *
+     * @return array{base64:string, mime:string}|null
+     */
+    public function pageImageBase64(string $pdfPath, int $page = 1): ?array
+    {
         if (! is_file($pdfPath)) {
             return null;
         }
 
+        $page = max(1, min(5, $page));
         $tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms_page_'.bin2hex(random_bytes(4));
         if (! @mkdir($tempDir) && ! is_dir($tempDir)) {
             return null;
         }
 
         try {
-            $imageBase = $tempDir.DIRECTORY_SEPARATOR.'page';
+            $imageBase = $tempDir.DIRECTORY_SEPARATOR.'page'.$page;
             // Balanced DPI for Cloud memory while keeping Title/Subject readable for AI.
-            $png = $this->renderPageToPng($pdfPath, $tempDir, $imageBase, 1, 130);
+            $png = $this->renderPageToPng($pdfPath, $tempDir, $imageBase, $page, 130);
             if ($png === null || ! is_file($png)) {
-                $jpegs = $this->extractEmbeddedJpegs($pdfPath, $tempDir, 1);
-                $png = $jpegs[0] ?? null;
+                $jpegs = $this->extractEmbeddedJpegs($pdfPath, $tempDir, $page);
+                $png = $jpegs[$page - 1] ?? null;
             }
             if ($png === null || ! is_file($png)) {
                 return null;
@@ -142,7 +152,7 @@ class PdfFirstPageOcrService
                 'mime' => $mime,
             ];
         } catch (\Throwable $e) {
-            \Log::debug('PdfOcr: firstPageImageBase64 failed', ['error' => $e->getMessage()]);
+            \Log::debug('PdfOcr: pageImageBase64 failed', ['page' => $page, 'error' => $e->getMessage()]);
 
             return null;
         } finally {
