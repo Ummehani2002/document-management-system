@@ -23,7 +23,7 @@ class FormFieldVisionExtractor
      *
      * @return array{folder:string, reference_no:string, subject:string, ocr_text:string}|null
      */
-    public function extractFromPdfPath(string $pdfPath): ?array
+    public function extractFromPdfPath(string $pdfPath, ?string $pageTextHint = null): ?array
     {
         if (! $this->enabled() || ! is_file($pdfPath)) {
             return null;
@@ -34,13 +34,13 @@ class FormFieldVisionExtractor
             return null;
         }
 
-        return $this->extractFromImageBase64($image['base64'], $image['mime']);
+        return $this->extractFromImageBase64($image['base64'], $image['mime'], $pageTextHint);
     }
 
     /**
      * @return array{folder:string, reference_no:string, subject:string, ocr_text:string}|null
      */
-    public function extractFromImageBase64(string $base64, string $mime = 'image/jpeg'): ?array
+    public function extractFromImageBase64(string $base64, string $mime = 'image/jpeg', ?string $pageTextHint = null): ?array
     {
         if (! $this->enabled()) {
             return null;
@@ -60,9 +60,17 @@ class FormFieldVisionExtractor
         $baseUrl = rtrim((string) config('services.openai.base_url', 'https://api.openai.com/v1'), '/');
         $apiKey = (string) config('services.openai.api_key');
         $folderChoices = implode(', ', DocumentFilenameParser::allDocumentTypes());
+        $hint = trim((string) $pageTextHint);
+        if (mb_strlen($hint) > 3500) {
+            $hint = mb_substr($hint, 0, 3500);
+        }
+        $hintBlock = $hint !== ''
+            ? "\n\nOptional page-1 text extract (use to find labels like Title / Subject or Description; still verify against the image):\n\"\"\"\n{$hint}\n\"\"\"\n"
+            : '';
 
         $prompt = <<<PROMPT
-You are reading page 1 of a construction document form for a Document Management System.
+You are an AI vision reader for page 1 of a construction document form for a Document Management System.
+You decide Reference, Subject/Description, Revision, and Folder from the form image (AI first — not filename guessing).{$hintBlock}
 
 Return ONLY valid JSON with these keys:
 {

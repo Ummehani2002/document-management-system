@@ -103,8 +103,12 @@ class ProcessOCR implements ShouldQueue
                 }
 
                 if ($useVision) {
-                    $ai = $vision->extractFromPdfPath($tempPath);
+                    // AI reads the page image (and optional text hint). Parser is last-resort only.
+                    $ai = $vision->extractFromPdfPath($tempPath, $pageText !== '' ? $pageText : null);
                     if (! is_array($ai)) {
+                        \Log::warning('ProcessOCR vision returned null; parser fallback only', [
+                            'document_id' => $document->id,
+                        ]);
                         $ai = [
                             'folder' => '—',
                             'reference_no' => '—',
@@ -114,10 +118,10 @@ class ProcessOCR implements ShouldQueue
                         ];
                     }
 
-                    // Fill blank/wrong Subject from Title/Subject, Description, or filename title.
                     $aiSubject = trim((string) ($ai['subject'] ?? ''));
                     $subjectUnusable = $aiSubject === '' || $aiSubject === '—'
                         || \App\Services\DocumentFilenameParser::isUnusableSubject($aiSubject);
+                    // Last resort only if AI left Subject blank/wrong (e.g. Project header).
                     if ($subjectUnusable) {
                         $fromText = \App\Services\DocumentFilenameParser::extractReferenceAndSubject(
                             $pageText !== '' ? $pageText : null,
@@ -127,6 +131,10 @@ class ProcessOCR implements ShouldQueue
                         if ($textSubject !== '' && $textSubject !== '—'
                             && ! \App\Services\DocumentFilenameParser::isUnusableSubject($textSubject)) {
                             $ai['subject'] = $textSubject;
+                            \Log::info('ProcessOCR used parser fallback for blank AI subject', [
+                                'document_id' => $document->id,
+                                'subject' => mb_substr($textSubject, 0, 120),
+                            ]);
                             if ($pageText !== '') {
                                 $ai['ocr_text'] = trim((string) ($ai['ocr_text'] ?? '')."\n".$pageText);
                             }

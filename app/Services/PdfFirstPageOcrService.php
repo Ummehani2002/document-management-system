@@ -116,8 +116,8 @@ class PdfFirstPageOcrService
 
         try {
             $imageBase = $tempDir.DIRECTORY_SEPARATOR.'page';
-            // Low DPI for Cloud memory; vision still reads form fields at detail:high.
-            $png = $this->renderPageToPng($pdfPath, $tempDir, $imageBase, 1, 110);
+            // Balanced DPI for Cloud memory while keeping Title/Subject readable for AI.
+            $png = $this->renderPageToPng($pdfPath, $tempDir, $imageBase, 1, 130);
             if ($png === null || ! is_file($png)) {
                 $jpegs = $this->extractEmbeddedJpegs($pdfPath, $tempDir, 1);
                 $png = $jpegs[0] ?? null;
