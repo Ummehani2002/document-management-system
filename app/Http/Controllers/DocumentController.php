@@ -473,13 +473,9 @@ class DocumentController extends Controller
                 'ocr_text'      => $extractedText,
                 'modified_by_user_id' => Auth::id(),
             ]);
-            // When vision AI is configured, page-1 AI fills reference/subject in ProcessOCR.
-            // Do not pre-fill from OCR here — that overwrites AI and causes wrong titles.
-            if (! app(FormFieldVisionExtractor::class)->enabled()) {
-                app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
-            }
+            // Seed Reference/Subject now (filename/Title text); AI vision upgrades after response.
+            app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
             UserActivityLogger::uploaded($document, ['upload_mode' => $uploadMode]);
-            // Queue OCR/vision so upload response returns immediately.
             try {
                 $this->dispatchProcessOcr($document->id, $uploadMode === 'manual');
             } catch (\Throwable $e) {
@@ -860,26 +856,42 @@ class DocumentController extends Controller
                 return $document;
             });
 
-            // When vision AI is on, backfill blank Subject server-side (do not hang Search on browser OCR).
-            if (app(FormFieldVisionExtractor::class)->enabled()) {
-                $backfilled = 0;
-                foreach ($collection as $document) {
-                    if ($backfilled >= 2) {
-                        break;
-                    }
-                    if ($document->metaIsManuallyReviewed()) {
-                        continue;
-                    }
-                    $subject = trim((string) ($document->subject ?? ''));
-                    if ($subject !== '' && $subject !== '—') {
-                        continue;
-                    }
-                    if (! preg_match('/\.pdf$/i', (string) $document->file_name)) {
-                        continue;
-                    }
-                    $this->dispatchProcessOcr((int) $document->id, (bool) $document->folder_locked);
-                    $backfilled++;
+            // Instantly fill blank Subject from filename / Title text, then let AI refine.
+            $backfilled = 0;
+            foreach ($collection as $document) {
+                if ($backfilled >= 5) {
+                    break;
                 }
+                if ($document->metaIsManuallyReviewed()) {
+                    continue;
+                }
+                $subject = trim((string) ($document->subject ?? ''));
+                if ($subject !== '' && $subject !== '—'
+                    && ! DocumentFilenameParser::isUnusableSubject($subject)) {
+                    continue;
+                }
+                if (! preg_match('/\.pdf$/i', (string) $document->file_name)) {
+                    continue;
+                }
+
+                $seeded = app(DocumentMetaService::class)->syncFromText(
+                    $document,
+                    $document->ocr_text,
+                    null,
+                    'ai'
+                );
+                $seedSubject = trim((string) ($seeded['subject'] ?? ''));
+                if ($seedSubject !== '' && $seedSubject !== '—') {
+                    $document->subject = $seedSubject;
+                    if (! empty($seeded['reference_no']) && $seeded['reference_no'] !== '—') {
+                        $document->reference_no = $seeded['reference_no'];
+                    }
+                }
+
+                if (app(FormFieldVisionExtractor::class)->enabled()) {
+                    $this->dispatchProcessOcr((int) $document->id, (bool) $document->folder_locked);
+                }
+                $backfilled++;
             }
         }
 

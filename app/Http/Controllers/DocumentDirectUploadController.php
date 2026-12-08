@@ -709,9 +709,7 @@ class DocumentDirectUploadController extends Controller
                 $document->ocr_text = $extractedText;
                 $document->modified_by_user_id = Auth::id();
                 $document->save();
-                if (! app(FormFieldVisionExtractor::class)->enabled()) {
-                    app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
-                }
+                app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
                 UserActivityLogger::reattached($document, [
                     'upload_mode' => $uploadMode,
                 ]);
@@ -796,10 +794,9 @@ class DocumentDirectUploadController extends Controller
             'ocr_text' => $extractedText,
             'modified_by_user_id' => Auth::id(),
         ]);
-        // Vision AI fills reference/subject in ProcessOCR — do not pre-fill from OCR.
-        if (! app(FormFieldVisionExtractor::class)->enabled()) {
-            app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
-        }
+        // Always seed Reference/Subject from filename/page text immediately so Subject is not blank
+        // while AI vision runs after the response.
+        app(DocumentMetaService::class)->syncFromText($document, $extractedText, null, 'upload');
         UserActivityLogger::uploaded($document, [
             'upload_mode' => $uploadMode,
         ]);
