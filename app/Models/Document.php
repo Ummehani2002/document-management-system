@@ -93,13 +93,24 @@ class Document extends Model
 
     /**
      * AI-filled or manually reviewed meta must not be overwritten by OCR / list repair.
+     * Incomplete AI rows (blank Subject) stay unlocked so Description can still be filled.
      */
     public function metaLocksAutoMeta(): bool
     {
         $source = strtolower(trim((string) ($this->meta_source ?? '')));
 
-        return in_array($source, ['manual', 'ai'], true)
-            || ($this->meta_reviewed_at !== null && ! (bool) $this->needs_review);
+        if ($source === 'manual'
+            || ($this->meta_reviewed_at !== null && ! (bool) $this->needs_review)) {
+            return true;
+        }
+
+        if ($source === 'ai') {
+            $subject = trim((string) ($this->subject ?? ''));
+
+            return $subject !== '' && $subject !== '—';
+        }
+
+        return false;
     }
 
     /**

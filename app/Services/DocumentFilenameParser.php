@@ -1846,6 +1846,12 @@ class DocumentFilenameParser
             return $fromDescriptionOfMaterial;
         }
 
+        // Material Submittal table: "Description" column cell under the header (before Contract Title).
+        $fromDescriptionColumn = self::extractTableDescriptionColumn($normalized);
+        if ($fromDescriptionColumn !== '') {
+            return $fromDescriptionColumn;
+        }
+
         $fromContractTitle = self::extractContractTitleField($normalized);
         if ($fromContractTitle !== '') {
             return $fromContractTitle;
@@ -2036,6 +2042,59 @@ class DocumentFilenameParser
             $candidate = self::cleanOcrSubject($candidate);
             if ($candidate !== '' && ! self::isJunkSubject($candidate)) {
                 return $candidate;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Grid forms: Description column value under the Description header.
+     * Example: "Material Submittal for 16 MM Compression fittings 600 series".
+     */
+    protected static function extractTableDescriptionColumn(string $normalized): string
+    {
+        // Prefer the explicit material/works phrasing anywhere in page-1 text.
+        if (preg_match(
+            '/((?:Material\s+Submittal\s+for|Material\s+Inspection(?:\s+Request)?\s+for|Inspection\s+request\s+for)\b.{8,220}?)(?=\s*(?:Manu(?:facturer)?\s*\/?\s*Supplier|Intended\s+Use|Action\s+Required|Raised\s+By|Contractor(?:\'s)?\s+Auth|For\s+Approval)\b|$)/iu',
+            $normalized,
+            $match
+        )) {
+            $candidate = self::cleanOcrSubject(trim(preg_replace('/\s+/', ' ', $match[1]) ?? ''));
+            if ($candidate !== '' && ! self::isJunkSubject($candidate)) {
+                return $candidate;
+            }
+        }
+
+        if (! preg_match_all(
+            '~(?:^|\n|\r)\s*Description\s*(?:\n|\r|$)~i',
+            $normalized,
+            $found,
+            PREG_OFFSET_CAPTURE
+        )) {
+            return '';
+        }
+
+        foreach ($found[0] as $hit) {
+            $start = (int) $hit[1] + strlen((string) $hit[0]);
+            $chunk = substr($normalized, $start, 900);
+            // Skip "Description of Materials for Inspection" style labels already handled elsewhere.
+            if (preg_match('/^\s*of\s+Materials?\b/i', $chunk)) {
+                continue;
+            }
+            $fromWindow = self::collectSubjectFromFieldWindow($chunk, [
+                'Manu(?:facturer)?\s*/?\s*Supplier',
+                'Intended\s+Use',
+                'Action\s+Required',
+                'Raised\s+By',
+                'Contractor(?:\'s)?\s+Auth',
+                'Document\s+No',
+                'Rev(?:ision)?\b',
+                'For\s+Approval',
+                'Contract\s+Title',
+            ]);
+            if ($fromWindow !== '' && ! self::isJunkSubject($fromWindow)) {
+                return $fromWindow;
             }
         }
 

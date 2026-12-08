@@ -311,8 +311,9 @@ class DocumentMetaService
         ?array $preferred = null,
         string $source = 'ocr'
     ): array {
-        // OCR/upload must not overwrite AI or manual meta. AI/manual sources may update.
-        if ($document->metaLocksAutoMeta() && ! in_array($source, ['manual', 'ai'], true)) {
+        // OCR/upload must not overwrite complete AI/manual meta. Blank AI Subject may be repaired.
+        $subjectEmpty = self::normalizeStored((string) ($document->subject ?? '')) === null;
+        if ($document->metaLocksAutoMeta() && ! in_array($source, ['manual', 'ai'], true) && ! $subjectEmpty) {
             return [
                 'reference_no' => self::normalizeStored((string) ($document->reference_no ?? '')) ?? '—',
                 'revision_no' => self::normalizeStored((string) ($document->revision_no ?? '')) ?? '—',

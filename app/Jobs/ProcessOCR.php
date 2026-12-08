@@ -92,32 +92,61 @@ class ProcessOCR implements ShouldQueue
                     && $vision->enabled()
                     && is_file($tempPath);
 
+                // Cheap text layer first — typed Material Submittal Description cells are often already extractable.
+                $pageText = '';
+                if ($ext === 'pdf') {
+                    try {
+                        $pageText = trim(app(PdfFirstPageOcrService::class)->extractTextForClassification($tempPath));
+                    } catch (\Throwable $e) {
+                        $pageText = '';
+                    }
+                }
+
                 if ($useVision) {
                     $ai = $vision->extractFromPdfPath($tempPath);
-                    if (is_array($ai)) {
-                        $fresh = $document->fresh();
-                        $fromAi = app(DocumentMetaService::class)->syncFromAiResult($fresh, $ai);
-                        if (! $this->preserveFolder
-                            && ! $fresh->folder_locked
-                            && ! empty($fromAi['folder'])) {
-                            app(DocumentReclassificationService::class)->moveToCategory(
-                                $fresh->fresh(),
-                                (string) $fromAi['folder'],
-                                'ai'
-                            );
-                        }
-                        $visionApplied = true;
-                        \Log::info('ProcessOCR vision page-1 applied', [
-                            'document_id' => $document->id,
-                            'reference_no' => $fromAi['reference_no'] ?? null,
-                            'subject' => mb_substr((string) ($fromAi['subject'] ?? ''), 0, 120),
-                            'folder' => $fromAi['folder'] ?? null,
-                        ]);
-                    } else {
-                        \Log::warning('ProcessOCR vision failed; skipping OCR meta overwrite', [
-                            'document_id' => $document->id,
-                        ]);
+                    if (! is_array($ai)) {
+                        $ai = [
+                            'folder' => '—',
+                            'reference_no' => '—',
+                            'subject' => '—',
+                            'revision_no' => '—',
+                            'ocr_text' => $pageText,
+                        ];
                     }
+
+                    // Fill blank Subject from Description / Title text on page 1 (pdftotext).
+                    $aiSubject = trim((string) ($ai['subject'] ?? ''));
+                    if (($aiSubject === '' || $aiSubject === '—') && $pageText !== '') {
+                        $fromText = \App\Services\DocumentFilenameParser::extractReferenceAndSubject(
+                            $pageText,
+                            (string) $document->file_name
+                        );
+                        $textSubject = trim((string) ($fromText['subject'] ?? ''));
+                        if ($textSubject !== '' && $textSubject !== '—') {
+                            $ai['subject'] = $textSubject;
+                            $ai['ocr_text'] = trim((string) ($ai['ocr_text'] ?? '')."\n".$pageText);
+                        }
+                    }
+
+                    $fresh = $document->fresh();
+                    $fromAi = app(DocumentMetaService::class)->syncFromAiResult($fresh, $ai);
+                    if (! $this->preserveFolder
+                        && ! $fresh->folder_locked
+                        && ! empty($fromAi['folder'])) {
+                        app(DocumentReclassificationService::class)->moveToCategory(
+                            $fresh->fresh(),
+                            (string) $fromAi['folder'],
+                            'ai'
+                        );
+                    }
+                    $visionApplied = true;
+                    \Log::info('ProcessOCR vision page-1 applied', [
+                        'document_id' => $document->id,
+                        'reference_no' => $fromAi['reference_no'] ?? null,
+                        'subject' => mb_substr((string) ($fromAi['subject'] ?? ''), 0, 120),
+                        'folder' => $fromAi['folder'] ?? null,
+                        'page_text_chars' => strlen($pageText),
+                    ]);
                 }
 
                 // OCR / embedded text only when vision is not configured (or for Office files).
