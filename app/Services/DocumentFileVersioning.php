@@ -207,14 +207,16 @@ class DocumentFileVersioning
         }
 
         $counts = [];
-        $documents = Document::query()
+        Document::query()
             ->whereIn('project_id', $projectIdList)
-            ->get(['id', 'file_name', 'project_id']);
-
-        foreach ($documents as $document) {
-            $familyKey = ((int) $document->project_id).'|'.self::logicalFamilyKey((string) $document->file_name);
-            $counts[$familyKey] = ($counts[$familyKey] ?? 0) + 1;
-        }
+            ->select(['id', 'file_name', 'project_id'])
+            ->orderBy('id')
+            ->chunkById(1000, function ($documents) use (&$counts) {
+                foreach ($documents as $document) {
+                    $familyKey = ((int) $document->project_id).'|'.self::logicalFamilyKey((string) $document->file_name);
+                    $counts[$familyKey] = ($counts[$familyKey] ?? 0) + 1;
+                }
+            });
 
         return $counts;
     }

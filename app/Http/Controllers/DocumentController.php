@@ -788,13 +788,38 @@ class DocumentController extends Controller
             }
 
             $latestIds = DocumentFileVersioning::pickLatestDocumentIds(
-                (clone $query)->get(['id', 'file_name', 'project_id'])
+                (clone $query)->toBase()->select(['id', 'file_name', 'project_id'])->cursor()
             );
             if ($latestIds !== []) {
                 $query->whereIn('id', $latestIds);
             }
 
-            $documents = $query->paginate(10)->withQueryString();
+            // Listing does not need full OCR payloads (can be huge and blow Cloud memory).
+            $documents = $query
+                ->select([
+                    'documents.id',
+                    'documents.entity_id',
+                    'documents.project_id',
+                    'documents.discipline',
+                    'documents.document_type',
+                    'documents.folder_locked',
+                    'documents.file_name',
+                    'documents.file_path',
+                    'documents.reference_no',
+                    'documents.revision_no',
+                    'documents.subject',
+                    'documents.meta_source',
+                    'documents.meta_confidence',
+                    'documents.needs_review',
+                    'documents.meta_reviewed_at',
+                    'documents.meta_reviewed_by',
+                    'documents.modified_by_user_id',
+                    'documents.created_at',
+                    'documents.updated_at',
+                    'documents.deleted_at',
+                ])
+                ->paginate(10)
+                ->withQueryString();
             $collection = $documents->getCollection();
             $familyCounts = DocumentFileVersioning::familyCountsForProjects(
                 $collection->pluck('project_id')->all()
@@ -820,7 +845,12 @@ class DocumentController extends Controller
             }
 
             $collection->transform(function (Document $document) use ($activityUsers, $familyCounts) {
-                $document->file_available = $this->resolveDocumentLocation((string) $document->file_path) !== null;
+                // Avoid Storage::exists / R2 HEAD per row — that hangs search behind Cloud's proxy.
+                $path = ltrim(str_replace('\\', '/', (string) $document->file_path), '/');
+                $document->file_available = $path !== '' && (
+                    str_starts_with($path, 'documents/')
+                    || is_file((string) $document->file_path)
+                );
 
                 if ($document->modifiedBy === null && $activityUsers->has($document->id)) {
                     $document->setRelation('modifiedBy', $activityUsers->get($document->id));
