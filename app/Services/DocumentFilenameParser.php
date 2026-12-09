@@ -1554,6 +1554,12 @@ class DocumentFilenameParser
             return true;
         }
 
+        // Filename OCR often turns WIM→WIN (M/N). Keep the title-block Drawing No when that
+        // is the only difference (PSE1008-WIM-SD-CL-DI-08 beats PSE1008-WIN-… from the file name).
+        if (self::referencesDifferOnlyByOcrConfusion($ocrReference, $filenameReference)) {
+            return false;
+        }
+
         // Sibling Drawing No on the same sheet (PEE1006-…-048) must not replace the uploaded file
         // (PSE1008-…-DI-08). Filename / this sheet's Drawing No always wins.
         if (self::looksLikeDrawingSheetRegister($filenameReference)
@@ -3362,6 +3368,42 @@ class DocumentFilenameParser
             || self::referenceExtends($right, $left);
     }
 
+    /**
+     * True when two Drawing/Ref codes match except for common OCR letter swaps
+     * (WIM↔WIN, O↔0, I↔1, S↔5, B↔8).
+     */
+    public static function referencesDifferOnlyByOcrConfusion(string $left, string $right): bool
+    {
+        $left = strtoupper(preg_replace('/\s+/', '', trim($left)) ?? '');
+        $right = strtoupper(preg_replace('/\s+/', '', trim($right)) ?? '');
+        if ($left === '' || $right === '' || $left === $right || strlen($left) !== strlen($right)) {
+            return false;
+        }
+
+        $confusable = static function (string $a, string $b): bool {
+            if ($a === $b) {
+                return true;
+            }
+            $pairs = ['MN', 'NM', 'O0', '0O', 'I1', '1I', 'L1', '1L', 'S5', '5S', 'B8', '8B'];
+
+            return in_array($a.$b, $pairs, true);
+        };
+
+        $diff = 0;
+        $len = strlen($left);
+        for ($i = 0; $i < $len; $i++) {
+            if ($left[$i] === $right[$i]) {
+                continue;
+            }
+            if (! $confusable($left[$i], $right[$i])) {
+                return false;
+            }
+            $diff++;
+        }
+
+        return $diff >= 1 && $diff <= 2;
+    }
+
     protected static function cleanFilenameSubject(string $subject): string
     {
         $subject = trim($subject);
@@ -3605,8 +3647,8 @@ class DocumentFilenameParser
         $name = preg_replace('/-\s+[A-Z]\d?\s*$/iu', '', $name) ?? $name;
         $name = trim($name, " \t-_");
 
-        // Shop drawing sheet with trailing revision: PSE1008-WIN-SD-CL-DI-08-03
-        // → Drawing No PSE1008-WIN-SD-CL-DI-08 (Rev 03 is not part of the reference).
+        // Shop drawing sheet with trailing revision: PSE1008-WIM-SD-CL-DI-08-03
+        // → Drawing No PSE1008-WIM-SD-CL-DI-08 (Rev 03 is not part of the reference).
         if (preg_match(
             '/^((?:[A-Z0-9]+-){2,}(?:SD|SDR|SDS)(?:-[A-Z0-9]+)*-\d+)-(\d{2})$/iu',
             $name,

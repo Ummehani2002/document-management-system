@@ -301,7 +301,7 @@ test('material description from the file is used as subject', function () {
     expect($meta['subject'])->toBe('Cast-in-situ concrete for hardscape areas');
 });
 
-test('shop drawing sheet uses filename drawing no and title-block Rev field', function () {
+test('shop drawing sheet prefers title-block WIM over filename WIN OCR slip', function () {
     $filename = 'PSE1008-WIN-SD-CL-DI-08-03.pdf';
     $ocr = "DRAWING TITLE\nMACHINE ROOM SECTIONS & DETAILS 5/6\n"
         ."DRAWING NO\nPSE1008-WIM-SD-CL-DI-08\n"
@@ -310,7 +310,11 @@ test('shop drawing sheet uses filename drawing no and title-block Rev field', fu
 
     $meta = DocumentFilenameParser::extractReferenceAndSubject($ocr, $filename);
 
-    expect($meta['reference_no'])->toBe('PSE1008-WIN-SD-CL-DI-08');
+    expect($meta['reference_no'])->toBe('PSE1008-WIM-SD-CL-DI-08');
+    expect(DocumentFilenameParser::referencesDifferOnlyByOcrConfusion(
+        'PSE1008-WIN-SD-CL-DI-08',
+        'PSE1008-WIM-SD-CL-DI-08'
+    ))->toBeTrue();
     expect(DocumentFilenameParser::revisionFromTitleBlockField($ocr, 'PSE1008-WIM-SD-CL-DI-08'))->toBe('03');
     expect(DocumentFilenameParser::revisionNumber($ocr, $filename, $meta['reference_no']))->toBe('03');
     expect($meta['subject'])->toContain('MACHINE ROOM SECTIONS');

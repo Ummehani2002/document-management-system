@@ -606,12 +606,14 @@ class DocumentMetaService
             $preferredRef = null;
         }
         // Standalone shop drawing: AI sibling Drawing No must not beat the uploaded file register.
+        // Filename WIM→WIN OCR slips still lose to the title-block Drawing No.
         $fileName = (string) $document->file_name;
         $nameRef = self::normalizeStored((string) (
             DocumentFilenameParser::extractReferenceAndSubject(null, $fileName)['reference_no'] ?? ''
         ));
         if ($preferredRef !== null && $nameRef !== null
             && preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)
+            && ! DocumentFilenameParser::referencesDifferOnlyByOcrConfusion($preferredRef, $nameRef)
             && ! DocumentFilenameParser::referencesAreSameDocument($preferredRef, $nameRef)
             && ! DocumentFilenameParser::referenceExtends($preferredRef, $nameRef)
             && ! DocumentFilenameParser::referenceExtends($nameRef, $preferredRef)) {
@@ -634,6 +636,7 @@ class DocumentMetaService
             && preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)
             && is_string($reference)
             && $reference !== '—'
+            && ! DocumentFilenameParser::referencesDifferOnlyByOcrConfusion($reference, $nameRef)
             && ! DocumentFilenameParser::referencesAreSameDocument($reference, $nameRef)
             && ! DocumentFilenameParser::referenceExtends($reference, $nameRef)
             && ! DocumentFilenameParser::referenceExtends($nameRef, $reference)) {

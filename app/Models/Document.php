@@ -147,9 +147,20 @@ class Document extends Model
             // Shop drawing filename must unlock when AI stored a sibling Drawing No / wrong Rev.
             $fileName = (string) ($this->file_name ?? '');
             if (preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)) {
+                $ocrText = (string) ($this->ocr_text ?? '');
+                if ($ocrText !== '') {
+                    $fromPage = \App\Services\DocumentFilenameParser::extractReferenceAndSubject($ocrText, $fileName);
+                    $pageRef = trim((string) ($fromPage['reference_no'] ?? ''));
+                    if ($pageRef !== '' && $pageRef !== '—'
+                        && strcasecmp($pageRef, $reference) !== 0
+                        && \App\Services\DocumentFilenameParser::referencesDifferOnlyByOcrConfusion($reference, $pageRef)) {
+                        return false;
+                    }
+                }
                 $fromName = \App\Services\DocumentFilenameParser::extractReferenceAndSubject(null, $fileName);
                 $nameRef = trim((string) ($fromName['reference_no'] ?? ''));
                 if ($nameRef !== '' && $nameRef !== '—'
+                    && ! \App\Services\DocumentFilenameParser::referencesDifferOnlyByOcrConfusion($reference, $nameRef)
                     && ! \App\Services\DocumentFilenameParser::referencesAreSameDocument($reference, $nameRef)
                     && ! \App\Services\DocumentFilenameParser::referenceExtends($reference, $nameRef)
                     && ! \App\Services\DocumentFilenameParser::referenceExtends($nameRef, $reference)) {

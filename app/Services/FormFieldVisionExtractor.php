@@ -298,7 +298,7 @@ Rules for reference_no (EVERY document type — same rule always):
 - Shop Drawing Submittal: header Ref. No — NOT table DRAWING NO.
 - Email/Aconex cover: never WTRAN/EMPI; use attachment Document No when that is the filed document.
 - Material Submittal without Ref. No: Document No / Doc Trans No only.
-- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference from THIS sheet's title block only (example: PSE1008-WIM-SD-CL-DI-08). NEVER a sibling Drawing No from a key plan, revision cloud, or related-drawings list (example: PEE1006-WIM-SD-CL-048).
+- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference from THIS sheet's title block only (example: PSE1008-WIM-SD-CL-DI-08). NEVER a sibling Drawing No from a key plan, revision cloud, or related-drawings list (example: PEE1006-WIM-SD-CL-048). NEVER invent WIN when the title block shows WIM — M and N are easy to confuse; copy Drawing No characters exactly.
 - revision_no MUST be the title-block field labeled Rev. / Rev / Revision next to Drawing No (example: 03). NEVER a revision from related drawings, NEVER filename guess alone when Rev. is visible, NEVER blank-filled as 00.
 
 Rules for description / title / contract_title / subject (EVERY document type):
