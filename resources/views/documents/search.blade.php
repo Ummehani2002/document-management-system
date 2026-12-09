@@ -962,9 +962,9 @@
                                         data-doc-id="{{ $doc->id }}"
                                         data-file-name="{{ $doc->file_name }}"
                                         @if(
-                                            ! app(\App\Services\FormFieldVisionExtractor::class)->enabled()
-                                            && !empty($doc->file_available)
-                                            && ! $doc->metaLocksAutoMeta()
+                                            !empty($doc->file_available)
+                                            && ! $doc->metaIsManuallyReviewed()
+                                            && ($subject === '—' || \App\Services\DocumentFilenameParser::isUnusableSubject($subject))
                                             && \App\Services\DocumentFilenameParser::shouldAttemptBrowserSubjectOcr($doc->ocr_text, $subject, (string) $doc->file_name, $referenceNo)
                                         )
                                             data-needs-ocr="1"
@@ -1150,9 +1150,9 @@
                                 data-doc-id="{{ $doc->id }}"
                                 data-file-name="{{ $doc->file_name }}"
                                 @if(
-                                    ! app(\App\Services\FormFieldVisionExtractor::class)->enabled()
-                                    && !empty($doc->file_available)
-                                    && ! $doc->metaLocksAutoMeta()
+                                    !empty($doc->file_available)
+                                    && ! $doc->metaIsManuallyReviewed()
+                                    && ($subject === '—' || \App\Services\DocumentFilenameParser::isUnusableSubject($subject))
                                     && \App\Services\DocumentFilenameParser::shouldAttemptBrowserSubjectOcr($doc->ocr_text, $subject, (string) $doc->file_name, $referenceNo)
                                 )
                                     data-needs-ocr="1"
@@ -2166,7 +2166,7 @@
 {{-- Browser OCR for scanned forms (Cloud has no Tesseract). Reads Title/Subject from page 1–2. --}}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="{{ asset('js/dms-pdf-ocr.js') }}?v=20261125b"></script>
+<script src="{{ asset('js/dms-pdf-ocr.js') }}?v=20261209a"></script>
 <script>
 (function () {
     var csrf = document.querySelector('meta[name="csrf-token"]');
@@ -2188,7 +2188,7 @@
         if (!viewUrl || !ocrUrl) {
             return;
         }
-        var triedKey = 'dms-ocr-tried:v6:' + docId;
+        var triedKey = 'dms-ocr-tried:v7:' + docId;
         try {
             if (sessionStorage.getItem(triedKey) === '1') {
                 cell.removeAttribute('data-needs-ocr');

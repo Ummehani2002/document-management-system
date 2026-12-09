@@ -95,6 +95,8 @@
         return /Inspection\s+request\s+for\b/i.test(text)
             || /Material\s+Submittal\s+for\b/i.test(text)
             || /Material\s+Inspection\s+(?:request|for)\s+[A-Za-z0-9(]/i.test(text)
+            || /(?:^|\n)\s*Material\s*[:\-]\s*[A-Za-z][^\n]{2,80}/im.test(text)
+            || /Steel\s+Reinforcement/i.test(text)
             || /Palm\s+tree\s+pits/i.test(text)
             || /as\s+shown\s+in\s+the\s+attached\s+drawing/i.test(text)
             || /Title\s*[\/&]\s*(?:Subject|Description)\s*[:\-]?\s*[A-Za-z0-9].{12,}/i.test(text)

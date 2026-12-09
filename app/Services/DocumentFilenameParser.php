@@ -979,16 +979,21 @@ class DocumentFilenameParser
             return true;
         }
 
-        // OCR already contains a filled Description/Title line the parser can use for Subject.
+        // OCR already has Material: / Description / Title the parser can use.
         if ($subject === '—' && preg_match(
-            '/Inspection\s+request\s+for\b|Material\s+Submittal\s+for\b|Material\s+Inspection\s+(?:request|for)\s+\S|Title\s*[\/&]\s*(?:Subject|Description)\s*[:\-]?\s*[A-Za-z0-9].{12,}/i',
+            '/Inspection\s+request\s+for\b|Material\s+Submittal\s+for\b|Material\s+Inspection\s+(?:request|for)\s+\S|(?:^|\n)\s*Material\s*[:\-]\s*[A-Za-z]|Title\s*[\/&]\s*(?:Subject|Description)\s*[:\-]?\s*[A-Za-z0-9].{12,}/i',
             $ocr
         )) {
-            // Parser should handle it on this request; only re-OCR if still blank after parse (caller already parsed).
+            // Still re-read if Material: is present but Subject stayed blank (parser miss).
+            if (preg_match('/(?:^|\n)\s*Material\s*[:\-]\s*[A-Za-z]/i', $ocr)
+                && self::subjectFromMaterialField($ocr) === '') {
+                return true;
+            }
+
             return false;
         }
 
-        // Missing Subject and/or Reference → read the PDF image for all document types.
+        // Missing Subject (even when Reference is already filled) → read the PDF image.
         return $subject === '—' || $ref === '' || $ref === '—';
     }
 
