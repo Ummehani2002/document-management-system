@@ -1188,11 +1188,23 @@ class DocumentFilenameParser
         $isShopDrawingSheet = (bool) preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)
             || (bool) preg_match('/DRAWING\s+(?:NO\.?|NUMBER)|DRAWING\s*TITLE/i', (string) $ocrText);
 
-        // Shop drawings: title-block Rev. field first (never related-drawings Rev 00 / filename guess).
+        $fromFilename = self::revisionFromFilename($fileName, $reference === '—' ? '' : $reference);
+
+        // Shop drawings: title-block Rev. next to THIS Drawing No, then filename …-03.
         if ($isShopDrawingSheet) {
             $fromTitleBlock = self::revisionFromDrawingTitleBlock($ocrText, $reference === '—' ? '' : $reference);
             if ($fromTitleBlock !== null) {
+                // Related-drawing "Rev 00" / AI filler must not beat a real filename issue like -03.
+                if ($fromFilename !== null
+                    && preg_match('/^0+$/', $fromTitleBlock)
+                    && ! preg_match('/^0+$/', $fromFilename)) {
+                    return self::formatRevisionToken($fromFilename);
+                }
+
                 return self::formatRevisionToken($fromTitleBlock);
+            }
+            if ($fromFilename !== null) {
+                return self::formatRevisionToken($fromFilename);
             }
         }
 
@@ -1206,12 +1218,6 @@ class DocumentFilenameParser
             if ($fromTitleBlock !== null) {
                 return self::formatRevisionToken($fromTitleBlock);
             }
-        }
-
-        $fromFilename = self::revisionFromFilename($fileName, $reference === '—' ? '' : $reference);
-        // Filename trailing -03 only when the Rev. field was not readable on the page.
-        if ($fromFilename !== null && $isShopDrawingSheet) {
-            return self::formatRevisionToken($fromFilename);
         }
 
         $revision = self::revisionFromText($ocrText);
@@ -1230,6 +1236,7 @@ class DocumentFilenameParser
 
     /**
      * Title-block Rev. / Rev field next to Drawing No (e.g. Rev. 03).
+     * Ignores related-drawings lists that come after the title block.
      */
     protected static function revisionFromDrawingTitleBlock(?string $ocrText, string $reference = ''): ?string
     {
@@ -1238,27 +1245,20 @@ class DocumentFilenameParser
             return null;
         }
 
+        // Drop related / reference drawing lists — their Rev cells are not THIS sheet.
+        $text = preg_split(
+            '/\b(?:RELATED\s+DRAWINGS?|REFERENCE\s+DRAWINGS?|DRAWING\s+LIST|SHEET\s+LIST)\b/i',
+            $text,
+            2
+        )[0] ?? $text;
+
         $reference = strtoupper(trim($reference));
 
-        // Stacked title-block cells: "REV." / "Rev" on its own line, value on the next.
-        $stackedPatterns = [
-            '/(?:^|\n)\s*REV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\n|\r\n?)\s*([A-Z]?\d{1,2})\b/i',
-            '/(?:^|\n)\s*REV(?:ISION)?\.?\s*[:\-]\s*([A-Z]?\d{1,2})\b/i',
-        ];
-        foreach ($stackedPatterns as $re) {
-            if (preg_match_all($re, $text, $all, PREG_SET_ORDER)) {
-                // Prefer the last Rev in the title-block area (Drawing No / Rev sit at the bottom).
-                $hit = end($all);
-                if (is_array($hit) && isset($hit[1])) {
-                    return strtoupper((string) $hit[1]);
-                }
-            }
-        }
-
+        // Strongest: Rev immediately after THIS sheet's Drawing No.
         if ($reference !== '' && $reference !== '—') {
             $quoted = preg_quote($reference, '/');
             if (preg_match(
-                '/'.$quoted.'.{0,220}?\bREV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\R\s*)*([A-Z]?\d{1,2})\b/is',
+                '/'.$quoted.'.{0,240}?\bREV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\R\s*)*([A-Z]?\d{1,2})\b/is',
                 $text,
                 $m
             )) {
@@ -1266,15 +1266,31 @@ class DocumentFilenameParser
             }
         }
 
+        // Drawing No block then Rev. (stacked cells on the title block).
         if (preg_match(
-            '/DRAWING\s+(?:NO\.?|NUMBER)\s*[:\-]?\s*(?:\R\s*)*[A-Z0-9][A-Z0-9\-\/.]{6,}.{0,200}?\bREV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\R\s*)*([A-Z]?\d{1,2})\b/is',
+            '/DRAWING\s+(?:NO\.?|NUMBER)\s*[:\-]?\s*(?:\R\s*)*([A-Z0-9][A-Z0-9\-\/.]{6,}).{0,240}?\bREV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\R\s*)*([A-Z]?\d{1,2})\b/is',
+            $text,
+            $m
+        )) {
+            return strtoupper($m[2]);
+        }
+
+        // Stacked "REV." / value — use the FIRST hit in the remaining title-block text.
+        if (preg_match(
+            '/(?:^|\n)\s*REV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\n|\r\n?)\s*([A-Z]?\d{1,2})\b/i',
+            $text,
+            $m
+        )) {
+            return strtoupper($m[1]);
+        }
+        if (preg_match(
+            '/(?:^|\n)\s*REV(?:ISION)?\.?\s*[:\-]\s*([A-Z]?\d{1,2})\b/i',
             $text,
             $m
         )) {
             return strtoupper($m[1]);
         }
 
-        // Compact "Rev. 03" anywhere near a Drawing No / Drawing Title block.
         if (preg_match('/DRAWING\s+(?:NO\.?|NUMBER|TITLE)/i', $text)
             && preg_match('/\bREV(?:ISION)?\.?\s*[:\-]?\s*([A-Z]?\d{1,2})\b/i', $text, $m)) {
             return strtoupper($m[1]);

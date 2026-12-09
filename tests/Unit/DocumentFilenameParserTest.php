@@ -316,6 +316,15 @@ test('shop drawing sheet uses filename drawing no and title-block Rev field', fu
     expect($meta['subject'])->toContain('MACHINE ROOM SECTIONS');
 });
 
+test('shop drawing ignores related-drawing Rev 00 and AI Rev filler', function () {
+    $filename = 'PSE1008-WIN-SD-CL-DI-08-03.pdf';
+    $ocrOnlyRelated = "SHOP DRAWING\nRELATED DRAWINGS\nPEE1006-WIM-SD-CL-048\nRev 00\n";
+    $ocrAiFiller = "DRAWING NO\nPSE1008-WIN-SD-CL-DI-08\nRev: 00\n";
+
+    expect(DocumentFilenameParser::revisionNumber($ocrOnlyRelated, $filename, 'PSE1008-WIN-SD-CL-DI-08'))->toBe('03');
+    expect(DocumentFilenameParser::revisionNumber($ocrAiFiller, $filename, 'PSE1008-WIN-SD-CL-DI-08'))->toBe('03');
+});
+
 test('cvi form is confirmation of verbal instruction not engineers instruction', function () {
     $filename = 'PSE20241002-SOKOON-CVI-011 - Additional of Trees in K006 Podium Level.pdf';
     $ocr = "Confirmation of Verbal Instruction (CVI)\n"

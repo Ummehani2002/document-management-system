@@ -165,6 +165,12 @@ class Document extends Model
                     && strcasecmp($detectedRev, $storedRev) !== 0) {
                     return false;
                 }
+                // Filename …-03 must unlock a locked Rev 00.
+                if (preg_match('/-(\d{2})\.pdf$/i', $fileName, $m)
+                    && $storedRev !== '' && $storedRev !== '—'
+                    && strcasecmp(str_pad((string) ((int) $m[1]), 2, '0', STR_PAD_LEFT), str_pad((string) ((int) $storedRev), 2, '0', STR_PAD_LEFT)) !== 0) {
+                    return false;
+                }
             }
 
             return true;
