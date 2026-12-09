@@ -155,6 +155,16 @@ class Document extends Model
                     && ! \App\Services\DocumentFilenameParser::referenceExtends($nameRef, $reference)) {
                     return false;
                 }
+                $detectedRev = \App\Services\DocumentFilenameParser::revisionNumber(
+                    (string) ($this->ocr_text ?? ''),
+                    $fileName,
+                    $reference
+                );
+                $storedRev = trim((string) ($this->revision_no ?? ''));
+                if ($detectedRev !== null && $storedRev !== '' && $storedRev !== '—'
+                    && strcasecmp($detectedRev, $storedRev) !== 0) {
+                    return false;
+                }
             }
 
             return true;

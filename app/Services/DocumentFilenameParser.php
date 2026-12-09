@@ -1185,21 +1185,32 @@ class DocumentFilenameParser
             $reference = trim((string) ($split['reference_no'] ?? ''));
         }
 
+        $isShopDrawingSheet = (bool) preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)
+            || (bool) preg_match('/DRAWING\s+(?:NO\.?|NUMBER)|DRAWING\s*TITLE/i', (string) $ocrText);
+
+        // Shop drawings: title-block Rev. field first (never related-drawings Rev 00 / filename guess).
+        if ($isShopDrawingSheet) {
+            $fromTitleBlock = self::revisionFromDrawingTitleBlock($ocrText, $reference === '—' ? '' : $reference);
+            if ($fromTitleBlock !== null) {
+                return self::formatRevisionToken($fromTitleBlock);
+            }
+        }
+
         $fromTable = self::revisionFromAttachmentTable($ocrText);
         if ($fromTable !== null) {
             return self::formatRevisionToken($fromTable);
         }
 
-        // Standalone shop drawing title block: Rev next to Drawing No wins over other Rev cells.
-        $fromTitleBlock = self::revisionFromDrawingTitleBlock($ocrText, $reference === '—' ? '' : $reference);
-        if ($fromTitleBlock !== null) {
-            return self::formatRevisionToken($fromTitleBlock);
+        if (! $isShopDrawingSheet) {
+            $fromTitleBlock = self::revisionFromDrawingTitleBlock($ocrText, $reference === '—' ? '' : $reference);
+            if ($fromTitleBlock !== null) {
+                return self::formatRevisionToken($fromTitleBlock);
+            }
         }
 
         $fromFilename = self::revisionFromFilename($fileName, $reference === '—' ? '' : $reference);
-        if ($fromFilename !== null
-            && preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)) {
-            // Filename …-08-03 on a shop drawing sheet is more reliable than a stray Rev: 00.
+        // Filename trailing -03 only when the Rev. field was not readable on the page.
+        if ($fromFilename !== null && $isShopDrawingSheet) {
             return self::formatRevisionToken($fromFilename);
         }
 
@@ -1218,20 +1229,36 @@ class DocumentFilenameParser
     }
 
     /**
-     * Title-block Rev beside Drawing No (e.g. Drawing No PSE1008-WIM-SD-CL-DI-08 / Rev 03).
+     * Title-block Rev. / Rev field next to Drawing No (e.g. Rev. 03).
      */
     protected static function revisionFromDrawingTitleBlock(?string $ocrText, string $reference = ''): ?string
     {
-        $text = trim((string) $ocrText);
-        if ($text === '' || ! preg_match('/DRAWING\s+(?:NO\.?|NUMBER)/i', $text)) {
+        $text = trim(self::sanitizeOcrText((string) $ocrText));
+        if ($text === '') {
             return null;
         }
 
         $reference = strtoupper(trim($reference));
+
+        // Stacked title-block cells: "REV." / "Rev" on its own line, value on the next.
+        $stackedPatterns = [
+            '/(?:^|\n)\s*REV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\n|\r\n?)\s*([A-Z]?\d{1,2})\b/i',
+            '/(?:^|\n)\s*REV(?:ISION)?\.?\s*[:\-]\s*([A-Z]?\d{1,2})\b/i',
+        ];
+        foreach ($stackedPatterns as $re) {
+            if (preg_match_all($re, $text, $all, PREG_SET_ORDER)) {
+                // Prefer the last Rev in the title-block area (Drawing No / Rev sit at the bottom).
+                $hit = end($all);
+                if (is_array($hit) && isset($hit[1])) {
+                    return strtoupper((string) $hit[1]);
+                }
+            }
+        }
+
         if ($reference !== '' && $reference !== '—') {
             $quoted = preg_quote($reference, '/');
             if (preg_match(
-                '/'.$quoted.'.{0,160}?\bREV(?:ISION)?\.?\s*[:\-]?\s*([A-Z]?\d{1,2})\b/is',
+                '/'.$quoted.'.{0,220}?\bREV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\R\s*)*([A-Z]?\d{1,2})\b/is',
                 $text,
                 $m
             )) {
@@ -1240,14 +1267,33 @@ class DocumentFilenameParser
         }
 
         if (preg_match(
-            '/DRAWING\s+(?:NO\.?|NUMBER)\s*[:\-]?\s*[A-Z0-9][A-Z0-9\-\/.]{6,}.{0,120}?\bREV(?:ISION)?\.?\s*[:\-]?\s*([A-Z]?\d{1,2})\b/is',
+            '/DRAWING\s+(?:NO\.?|NUMBER)\s*[:\-]?\s*(?:\R\s*)*[A-Z0-9][A-Z0-9\-\/.]{6,}.{0,200}?\bREV(?:ISION)?\.?\s*(?:NO\.?|NUMBER)?\s*[:\-]?\s*(?:\R\s*)*([A-Z]?\d{1,2})\b/is',
             $text,
             $m
         )) {
             return strtoupper($m[1]);
         }
 
+        // Compact "Rev. 03" anywhere near a Drawing No / Drawing Title block.
+        if (preg_match('/DRAWING\s+(?:NO\.?|NUMBER|TITLE)/i', $text)
+            && preg_match('/\bREV(?:ISION)?\.?\s*[:\-]?\s*([A-Z]?\d{1,2})\b/i', $text, $m)) {
+            return strtoupper($m[1]);
+        }
+
         return null;
+    }
+
+    /**
+     * Public helper: Rev. field from a shop-drawing title block / page text.
+     */
+    public static function revisionFromTitleBlockField(?string $ocrText, string $reference = ''): ?string
+    {
+        $value = self::revisionFromDrawingTitleBlock($ocrText, $reference);
+        if ($value === null) {
+            return null;
+        }
+
+        return self::formatRevisionToken($value);
     }
 
     /**

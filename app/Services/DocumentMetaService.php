@@ -741,11 +741,18 @@ class DocumentMetaService
             'subject' => $ai['subject'] ?? null,
         ], 'ai');
 
+        // Prefer title-block Rev. field over AI revision guesses.
+        $pageRev = DocumentFilenameParser::revisionNumber(
+            (string) ($document->ocr_text ?? ''),
+            (string) $document->file_name,
+            (string) ($meta['reference_no'] ?? $document->reference_no ?? '')
+        );
         $aiRevision = self::normalizeStored((string) ($ai['revision_no'] ?? ''));
-        if ($aiRevision !== null && ! $document->metaIsManuallyReviewed()) {
-            $document->revision_no = mb_substr($aiRevision, 0, 16);
+        $chosenRevision = $pageRev ?? $aiRevision;
+        if ($chosenRevision !== null && ! $document->metaIsManuallyReviewed()) {
+            $document->revision_no = mb_substr($chosenRevision, 0, 16);
             $document->save();
-            $meta['revision_no'] = $aiRevision;
+            $meta['revision_no'] = $chosenRevision;
         }
 
         $folder = trim((string) ($ai['folder'] ?? ''));

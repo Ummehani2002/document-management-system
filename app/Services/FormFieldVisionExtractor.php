@@ -269,7 +269,7 @@ Return ONLY valid JSON with these keys:
   "material": "Value of the Material: field only (example: Steel Reinforcement). Empty string if missing.",
   "contract_title": "Value of Contract Title exactly as printed (join wrapped lines). Example: DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works. Empty string if missing.",
   "subject": "Best single Subject line (see rules). Must not be empty if description, title, material, or contract_title has text.",
-  "revision_no": "Revision cell value only (example: 0, 00, A, C1). Empty string if missing."
+  "revision_no": "Value of the Rev. / Rev / Revision field in the title block only (example: 03). Empty string if missing. NEVER invent 00."
 }
 
 Rules for folder (choose exactly one from the list):
@@ -298,7 +298,8 @@ Rules for reference_no (EVERY document type — same rule always):
 - Shop Drawing Submittal: header Ref. No — NOT table DRAWING NO.
 - Email/Aconex cover: never WTRAN/EMPI; use attachment Document No when that is the filed document.
 - Material Submittal without Ref. No: Document No / Doc Trans No only.
-- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference from THIS sheet's title block only (example: PSE1008-WIM-SD-CL-DI-08). NEVER a sibling Drawing No from a key plan, revision cloud, or related-drawings list (example: PEE1006-WIM-SD-CL-048). revision_no MUST be the title-block Rev (example: 03), not 00 from elsewhere.
+- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference from THIS sheet's title block only (example: PSE1008-WIM-SD-CL-DI-08). NEVER a sibling Drawing No from a key plan, revision cloud, or related-drawings list (example: PEE1006-WIM-SD-CL-048).
+- revision_no MUST be the title-block field labeled Rev. / Rev / Revision next to Drawing No (example: 03). NEVER a revision from related drawings, NEVER filename guess alone when Rev. is visible, NEVER blank-filled as 00.
 
 Rules for description / title / contract_title / subject (EVERY document type):
 - Always fill the separate keys when those labels exist on THIS page. Read by FIELD NAME.
@@ -444,6 +445,24 @@ PROMPT;
             $folder = trim((string) ($parsed['folder'] ?? ''));
             $folder = $this->normalizeFolder($folder);
             $revision = $this->normalizeRevision(trim((string) ($parsed['revision_no'] ?? '')));
+            // Title-block Rev. field wins over AI guesses (e.g. stray 00 from related drawings).
+            $titleBlockRev = DocumentFilenameParser::revisionFromTitleBlockField(
+                is_string($pageTextHint) ? $pageTextHint : null,
+                $reference
+            );
+            if ($titleBlockRev === null && is_string($pageTextHint) === false) {
+                $titleBlockRev = DocumentFilenameParser::revisionFromTitleBlockField(
+                    trim(implode("\n", array_filter([
+                        (string) ($parsed['ocr_text'] ?? ''),
+                        $reference !== '' ? 'DRAWING NO '.$reference : '',
+                        $revision !== '' ? 'Rev. '.$revision : '',
+                    ]))),
+                    $reference
+                );
+            }
+            if ($titleBlockRev !== null) {
+                $revision = $titleBlockRev;
+            }
 
             if ($subject !== '' && preg_match('/Approved\s+as\s+noted|^R\.?\d+(?:\s*\([A-Z]\))?/i', $subject)) {
                 $subject = '';
