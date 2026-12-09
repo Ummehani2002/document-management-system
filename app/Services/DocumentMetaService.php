@@ -262,9 +262,12 @@ class DocumentMetaService
         $fileName = (string) $document->file_name;
         $mailWorkflowRef = $storedRef !== null && (bool) preg_match('/-WTRAN-|-EMPI-/i', $storedRef);
         $contractRefMistaken = $storedRef !== null && DocumentFilenameParser::looksLikeContractReference($storedRef);
+        $secondarySubmittalRef = $storedRef !== null
+            && DocumentFilenameParser::looksLikeSecondarySubmittalReference($storedRef)
+            && (bool) preg_match('/(?:^|[-_\/])(?:MIR|WIR|RFI|NCR)(?:[-_\/]|$)/i', $fileName);
 
-        // Replace WTRAN / mistaken Contract Ref with the real Document / letter Ref from filename or page.
-        if ($mailWorkflowRef || $contractRefMistaken || $subjectNeedsRepair || $storedRef === null) {
+        // Replace WTRAN / Contract Ref / linked MS- Ref with the real document Ref. No.
+        if ($mailWorkflowRef || $contractRefMistaken || $secondarySubmittalRef || $subjectNeedsRepair || $storedRef === null) {
             $fromName = DocumentFilenameParser::extractReferenceAndSubject(
                 trim((string) $document->ocr_text) !== '' ? $document->ocr_text : null,
                 $fileName
@@ -273,8 +276,10 @@ class DocumentMetaService
             if ($nameRef !== null
                 && ! preg_match('/-WTRAN-|-EMPI-/i', $nameRef)
                 && ! DocumentFilenameParser::looksLikeContractReference($nameRef)
+                && ! ($secondarySubmittalRef && DocumentFilenameParser::looksLikeSecondarySubmittalReference($nameRef))
                 && ($mailWorkflowRef
                     || $contractRefMistaken
+                    || $secondarySubmittalRef
                     || $storedRef === null
                     || DocumentFilenameParser::referenceExtends((string) $storedRef, $nameRef))) {
                 $document->reference_no = mb_substr($nameRef, 0, 255);
@@ -282,6 +287,7 @@ class DocumentMetaService
                 $dirty = true;
                 $mailWorkflowRef = false;
                 $contractRefMistaken = false;
+                $secondarySubmittalRef = false;
             }
             if ($subjectNeedsRepair) {
                 $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));

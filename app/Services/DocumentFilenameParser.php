@@ -1484,31 +1484,88 @@ class DocumentFilenameParser
     }
 
     /**
-     * Header Ref. No / Reference No on Shop Drawing Submittal / Material Approval covers.
-     * Must win over table DRAWING NO rows.
+     * Header Ref. No / Reference No on MIR / Shop Drawing / Material Approval covers.
+     * Must win over Material Submittal Ref. No. and table DRAWING NO.
      */
     protected static function headerSubmittalRefNo(string $text): string
     {
         $patterns = [
-            '/(?:^|\n)\s*Ref\.?\s*No\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/]{6,100})/im',
-            '/(?:^|\n)\s*Reference\s*No\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/]{6,100})/im',
+            '/(?:^|\n)\s*Ref\.?\s*No\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/ ]{4,100})/im',
+            '/(?:^|\n)\s*Reference\s*No\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/ ]{4,100})/im',
         ];
+        $best = '';
+        $bestScore = -1;
         foreach ($patterns as $re) {
-            if (! preg_match($re, $text, $m, PREG_OFFSET_CAPTURE)) {
+            if (! preg_match_all($re, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
                 continue;
             }
-            $prefix = strtoupper(substr($text, max(0, (int) $m[0][1] - 48), 48));
-            // Skip "Materials Approval Submittal Ref" / "Drawing Ref No" checklist tails.
-            if (preg_match('/(?:DRAWING|DWG|SPEC|BQ|COC|COMPUTER\s+FILE|FILE|MATERIALS?\s+APPROVAL\s+SUBMITTAL)\s*$/i', trim($prefix))) {
-                continue;
-            }
-            $candidate = self::stripSpuriousReferencePrefix(trim((string) $m[1][0]));
-            if ($candidate !== '' && self::looksLikeFormReference($candidate)) {
-                return strtoupper($candidate);
+            foreach ($matches as $m) {
+                $full = (string) $m[0][0];
+                $offset = (int) $m[0][1];
+                $prefix = strtoupper(substr($text, max(0, $offset - 56), 56));
+                // Never take Material Submittal / Approval Submittal / Drawing Ref as the document Ref. No.
+                if (preg_match(
+                    '/(?:DRAWING|DWG|SPEC|BQ|COC|COMPUTER\s+FILE|FILE|MATERIALS?\s+APPROVAL\s+SUBMITTAL|MATERIAL\s+SUBMITTAL)\s*$/i',
+                    trim($prefix)
+                )) {
+                    continue;
+                }
+                if (preg_match('/Material\s+Submittal\s+Ref/i', $full)
+                    || preg_match('/Materials?\s+Approval\s+Submittal\s+Ref/i', substr($text, max(0, $offset - 40), 80))) {
+                    continue;
+                }
+                $raw = preg_replace('/\s+/', '', trim((string) $m[1][0])) ?? '';
+                $candidate = self::stripSpuriousReferencePrefix($raw);
+                if ($candidate === '' || ! self::looksLikeFormReference($candidate)) {
+                    continue;
+                }
+                if (self::looksLikeSecondarySubmittalReference($candidate)) {
+                    continue;
+                }
+                $score = self::primaryDocumentRefScore($candidate);
+                if ($score > $bestScore) {
+                    $bestScore = $score;
+                    $best = strtoupper($candidate);
+                }
             }
         }
 
-        return '';
+        return $best;
+    }
+
+    /**
+     * Linked Material Submittal Ref (MS-…) is not the MIR/WIR document Ref. No.
+     */
+    public static function looksLikeSecondarySubmittalReference(string $value): bool
+    {
+        $value = strtoupper(trim($value));
+        if ($value === '') {
+            return false;
+        }
+
+        // Explicit secondary field values: MS-TWR-ARCH-194 on an MIR form.
+        return (bool) preg_match('/^(?:MS|MAS|MTS|MAT)-/i', $value)
+            && ! preg_match('/^(?:MIR|WIR|RFI|NCR|EMI|LTR)-/i', $value);
+    }
+
+    /**
+     * Prefer MIR/WIR/RFI/NCR/LTR document refs over linked MS-/project codes.
+     */
+    protected static function primaryDocumentRefScore(string $value): int
+    {
+        $value = strtoupper(trim($value));
+        if (preg_match('/^(?:MIR|WIR|RFI|NCR|EMI|LTR|LOR)-/i', $value)
+            || preg_match('/-(?:MIR|WIR|RFI|NCR|EMI|LTR)-/i', $value)) {
+            return 100;
+        }
+        if (preg_match('/-(?:SD|SDR|SDS|MST|MET)-/i', $value)) {
+            return 80;
+        }
+        if (self::looksLikeSecondarySubmittalReference($value)) {
+            return 10;
+        }
+
+        return 50;
     }
 
     /**

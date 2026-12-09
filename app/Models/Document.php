@@ -122,6 +122,11 @@ class Document extends Model
             if (\App\Services\DocumentFilenameParser::looksLikeContractReference($reference)) {
                 return false;
             }
+            // Material Submittal Ref stored on an MIR/WIR filename stays unlocked.
+            if (\App\Services\DocumentFilenameParser::looksLikeSecondarySubmittalReference($reference)
+                && preg_match('/(?:^|[-_\/])(?:MIR|WIR|RFI|NCR)(?:[-_\/]|$)/i', (string) ($this->file_name ?? ''))) {
+                return false;
+            }
 
             return true;
         }

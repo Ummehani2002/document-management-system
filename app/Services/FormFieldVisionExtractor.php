@@ -291,9 +291,10 @@ Rules for reference_no:
 - On an Aconex mail cover, prefer Document No from the attachments table / filename (example: 1TB02012-012C20-AMA-EMI-CM-0002-C0). Keep trailing -C0/-C1. If this page has only MAIL NUMBER / WTRAN REFERENCE NUMBER (AMA02012-WTRAN-180892), leave reference_no empty — never use WTRAN.
 - On the attached Employer's Instruction / form page, reference_no MUST be the document Document No / Aconex Ref / EI No (example: 1TB02012-012C20-AMA-EMI-CM-0002 or …-0002-C0), never the mail WTRAN number AMA02012-WTRAN-180892.
 - Do not return the mail number (EMPI) as reference_no.
-- CRITICAL — Ref. No vs Drawing No:
-  - When the form has a header field labeled Ref. No / Reference No / Ref. No., reference_no MUST be THAT value (example: PSE20241028-EHV-SD-HLS-0004 or PSE20241019-PRS-MAT-HLS-0001).
-  - NEVER use DRAWING NO / Drawing Number from a table row (example: EHLD-PSE-SD-HL-SST-001) when a Ref. No / Reference No field exists.
+- CRITICAL — Ref. No vs other refs (ALL document types):
+  - When the form has a header field labeled Ref. No / Reference No / Ref. No., reference_no MUST be THAT value (example: MIR-TWR-LS-049, PSE20241028-EHV-SD-HLS-0004).
+  - On MIR / Material Inspection Request: reference_no = header Ref. No (MIR-TWR-LS-049). NEVER use Material Submittal Ref. No. (MS-TWR-ARCH-194). Subject/title = Material Description (example: Material Inspection Request for Black Wash Sand).
+  - NEVER use DRAWING NO / Drawing Number from a table row when a Ref. No / Reference No field exists.
   - Shop Drawing Submittal cover sheets: reference_no = header Ref. No only. Table DRAWING NO is NOT the document reference.
   - MATERIAL APPROVAL forms: reference_no = Reference No. field only.
   - Standalone drawing title block (DRAWING TITLE + DRAWING NUMBER / COMPUTER FILE REFERENCE NUMBER): reference_no MUST be the drawing register EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER (strip .DWG/.PDF). Prefer DRAWING NUMBER when both exist; Computer File Reference is valid when it holds the same register. NEVER use PROJECT code alone (PSE20241028). NEVER invent project slugs like EDEN-HILLS-001.
@@ -332,6 +333,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
   - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER EHLD-PSE-SD-LD-EGL-001.DWG (drop .DWG), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development".
   - Letter → reference_no=700478-P2-S-LTR-0245 (Ref:), subject=Safety Observation Report No. 26. NOT Contract Ref ALJADA/MWC/519.
+  - MIR → reference_no=MIR-TWR-LS-049 (Ref. No), subject="Material Inspection Request for Black Wash Sand". NOT Material Submittal Ref MS-TWR-ARCH-194.
   - Email attachment packet: page1 AMA02012-WTRAN-180892 ignored; reference_no=1TB02012-012C20-AMA-EMI-CM-0002-C0 from attachment Document No / filename; subject from EI Subject row. NOT WTRAN.
 PROMPT;
 
@@ -444,6 +446,7 @@ PROMPT;
         }
 
         $reference = str_replace(['–', '—', '−'], '-', $reference);
+        $reference = preg_replace('/\s+/', '', $reference) ?? $reference;
         $reference = preg_replace('/\.(?:DWG|PDF|DXF)\s*$/i', '', $reference) ?? $reference;
         // Mail workflow numbers are not the filed document reference.
         if (preg_match('/-WTRAN-|-EMPI-/i', $reference)) {
@@ -456,6 +459,15 @@ PROMPT;
         // Contract Ref (ALJADA/MWC/519) is not the letter Document Ref.
         if (DocumentFilenameParser::looksLikeContractReference($reference)) {
             return '';
+        }
+        // Prefer MIR-… over linked Material Submittal Ref MS-… when both appear in the string.
+        if (preg_match('/\b((?:MIR|WIR|RFI|NCR)[A-Z0-9\-]*-\d+)\b/i', $reference, $mir)
+            && preg_match('/\b(?:MS|MAS|MTS)-/i', $reference)) {
+            return strtoupper(preg_replace('/\s+/', '', $mir[1]) ?? $mir[1]);
+        }
+        if (DocumentFilenameParser::looksLikeSecondarySubmittalReference($reference)
+            && preg_match('/\b((?:MIR|WIR|RFI|NCR)[A-Z0-9\- ]*\d+)\b/i', $reference, $mir)) {
+            return strtoupper(preg_replace('/\s+/', '', $mir[1]) ?? $mir[1]);
         }
         $reference = preg_replace(
             '/^(?:REQUIRED|SERIES|ACTION\s*REQUIRED|FOR\s+APPROVAL|FOR\s+REVIEW|DOCUMENT\s*NO\.?|DOC\s*TRANS\s*NO\.?|SUBMITTAL\s*REF\.?|REF(?:ERENCE)?(?:\s*NO\.?)?)\s*[-_:]?\s*/i',
