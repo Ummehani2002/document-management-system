@@ -2089,6 +2089,12 @@ class DocumentFilenameParser
             return $fromNumberAndTitle;
         }
 
+        // CVI: Subject line on Confirmation of Verbal Instruction form.
+        $fromCviSubject = self::extractCviSubjectField($normalized);
+        if ($fromCviSubject !== '') {
+            return $fromCviSubject;
+        }
+
         // EI General Information: Subject row (not "Employer Instruction (EI) Form" banner).
         $fromEiSubject = self::extractEmployerInstructionSubject($normalized);
         if ($fromEiSubject !== '') {
@@ -2427,11 +2433,82 @@ class DocumentFilenameParser
     }
 
     /**
+     * Confirmation of Verbal Instruction: Subject line (not stamp clouds / CVI banner).
+     */
+    protected static function extractCviSubjectField(string $normalized): string
+    {
+        if (! preg_match(
+            '/CONFIRMATION\s+OF\s+VERBAL\s+INSTRUCTION|\bCVI\s*No\.?\b|(?:^|\n)\s*CVI\b/i',
+            $normalized
+        )) {
+            return '';
+        }
+
+        if (! preg_match(
+            '/(?:^|\n)\s*Subject\s*[:\-]?\s*([^\n]{8,220})/i',
+            $normalized,
+            $m
+        )) {
+            return '';
+        }
+
+        $value = trim(preg_replace('/\s+/', ' ', (string) $m[1]) ?? '');
+        $value = preg_replace(
+            '/\s*(?:We\s+acknowledge|Kindly\s+confirm|Initial\s+inspection|Date\s*:|Division\s*:|From\s*:|To\s*:).*$/i',
+            '',
+            $value
+        ) ?? $value;
+        $value = trim($value, " \t-–:|");
+        if ($value === ''
+            || self::isJunkSubject($value)
+            || self::isGenericFormLabel($value)
+            || self::looksLikeStampAnnotationSubject($value)
+            || preg_match('/^confirmation\s+of\s+verbal/i', $value)) {
+            return '';
+        }
+
+        return $value;
+    }
+
+    /**
+     * Drawing stamp / cloud text mistaken for Document Subject (e.g. "39 ADDITIONAL TREES IN K006 FF").
+     */
+    public static function looksLikeStampAnnotationSubject(string $value): bool
+    {
+        $value = trim(preg_replace('/\s+/u', ' ', $value) ?? $value);
+        if ($value === '') {
+            return false;
+        }
+        if (preg_match('/^(?:Material\s+Submittal\s+for|Material\s+Inspection|Inspection\s+request|Additional\s+of\s+)/i', $value)) {
+            return false;
+        }
+        // Leading quantity + ALL-CAPS annotation.
+        if (preg_match('/^\d{1,4}\s+[A-Z0-9][A-Z0-9 \/\-]{4,70}$/u', $value)) {
+            return true;
+        }
+        // Short all-caps cloud with a location code (K006 FF) and no sentence case.
+        if (mb_strlen($value) <= 48
+            && preg_match('/^[A-Z0-9][A-Z0-9 \/\-]{6,46}$/u', $value)
+            && preg_match('/\b(?:K\d{3}|FF|PODIUM|LEVEL)\b/u', $value)
+            && ! preg_match('/[a-z]/', $value)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Employer/Engineers Instruction form: Subject row in General Information.
      * Never the banner "Employer Instruction (EI) Form".
      */
     protected static function extractEmployerInstructionSubject(string $normalized): string
     {
+        // CVI pages have their own Subject extractor — do not treat as EI.
+        if (preg_match('/CONFIRMATION\s+OF\s+VERBAL\s+INSTRUCTION|\bCVI\s*No\.?\b/i', $normalized)
+            && ! preg_match('/MAIL\s+TYPE\s*[:\-]?\s*(?:\R\s*)?(?:EMPLOYER|ENGINEER)\'?S?\s+INSTRUCTION/i', $normalized)) {
+            return '';
+        }
+
         if (! preg_match(
             '/(?:^|\n)\s*Subject\s*[:\-]?\s*([^\n]{12,300})/i',
             $normalized,
@@ -3235,6 +3312,10 @@ class DocumentFilenameParser
         if (self::looksLikeContractTitleSubject($value)) {
             return true;
         }
+        // Drawing stamp / cloud annotations are not Document Subject.
+        if (self::looksLikeStampAnnotationSubject($value)) {
+            return true;
+        }
         // NCR header Project line is not Title / Subject.
         if (self::looksLikeProjectHeaderSubject($value)) {
             return true;
@@ -3964,6 +4045,21 @@ class DocumentFilenameParser
             $category = 'Method Statement';
             $source = 'filename';
             $confidence = max($confidence, 0.92);
+        }
+
+        // -CVI- / Confirmation of Verbal Instruction must never become Engineers Instruction.
+        if ($hasStrongCviSignal
+            && in_array($category, ['Engineers Instruction', 'Incoming Or Outgoing Letter', 'Other', 'Work Inspection'], true)) {
+            $category = 'Confirmation Of Verbal Instruction';
+            $source = 'filename';
+            $confidence = max($confidence, 0.95);
+        } elseif ($ocr !== ''
+            && preg_match('/CONFIRMATION\s+OF\s+VERBAL\s+INSTRUCTION|\bCVI\s*No\.?\b/i', $ocr)
+            && in_array($category, ['Engineers Instruction', 'Incoming Or Outgoing Letter', 'Other', 'Work Inspection'], true)
+            && ! preg_match('/MAIL\s+TYPE\s*[:\-]?\s*(?:\R\s*)?(?:EMPLOYER|ENGINEER)\'?S?\s+INSTRUCTION/i', $ocr)) {
+            $category = 'Confirmation Of Verbal Instruction';
+            $source = 'ocr';
+            $confidence = max($confidence, 0.93);
         }
 
         if ($insideCategory === 'Other'

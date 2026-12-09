@@ -135,6 +135,15 @@ class Document extends Model
                 && preg_match('/(?:^|[-_\/])(?:MIR|WIR|RFI|NCR)(?:[-_\/]|$)/i', (string) ($this->file_name ?? ''))) {
                 return false;
             }
+            // CVI filename filed as Engineers Instruction (or stamp Subject) stays unlocked.
+            if (preg_match('/(?:^|[-_\/])CVI(?:[-_\/]|$)/i', (string) ($this->file_name ?? ''))
+                && (strcasecmp((string) ($this->document_type ?? ''), 'Engineers Instruction') === 0
+                    || \App\Services\DocumentFilenameParser::looksLikeStampAnnotationSubject($subject))) {
+                return false;
+            }
+            if (\App\Services\DocumentFilenameParser::looksLikeStampAnnotationSubject($subject)) {
+                return false;
+            }
 
             return true;
         }

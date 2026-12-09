@@ -318,7 +318,38 @@ class DocumentMetaService
      */
     private static function repairStoredFolder(Document $document): void
     {
-        if ($document->folder_locked || ! $document->exists || $document->metaLocksAutoMeta()) {
+        if ($document->folder_locked || ! $document->exists) {
+            return;
+        }
+
+        $fileName = (string) $document->file_name;
+        $currentType = (string) ($document->document_type ?? '');
+
+        // CVI register misfiled as Engineers Instruction — fix even when AI meta is locked.
+        if (preg_match('/(?:^|[-_\/])CVI(?:[-_\/]|$)/i', $fileName)
+            && strcasecmp($currentType, 'Engineers Instruction') === 0
+            && ! $document->metaIsManuallyReviewed()) {
+            try {
+                app(DocumentReclassificationService::class)->moveToCategory(
+                    $document,
+                    'Confirmation Of Verbal Instruction',
+                    'repair'
+                );
+                $document->refresh();
+            } catch (\Throwable $e) {
+                self::reportQuietly($e);
+                try {
+                    $document->document_type = 'Confirmation Of Verbal Instruction';
+                    $document->save();
+                } catch (\Throwable $e2) {
+                    self::reportQuietly($e2);
+                }
+            }
+
+            return;
+        }
+
+        if ($document->metaLocksAutoMeta()) {
             return;
         }
 
@@ -332,7 +363,7 @@ class DocumentMetaService
         }
 
         $folder = (string) (DocumentFilenameParser::classifyForAutomation(
-            (string) $document->file_name,
+            $fileName,
             $ocr
         )['document_category'] ?? 'Other');
         if ($folder === '' || $folder === 'Other' || $folder === (string) $document->document_type) {
@@ -378,7 +409,8 @@ class DocumentMetaService
 
         $subjectNeedsRepair = $storedSubject === null
             || DocumentFilenameParser::isUnusableSubject($storedSubject)
-            || DocumentFilenameParser::looksLikeContractTitleSubject($storedSubject);
+            || DocumentFilenameParser::looksLikeContractTitleSubject($storedSubject)
+            || DocumentFilenameParser::looksLikeStampAnnotationSubject($storedSubject);
         $fileName = (string) $document->file_name;
         $mailWorkflowRef = $storedRef !== null && (bool) preg_match('/-WTRAN-|-EMPI-/i', $storedRef);
         $contractRefMistaken = $storedRef !== null && DocumentFilenameParser::looksLikeContractReference($storedRef);

@@ -148,13 +148,21 @@ class ProcessOCR implements ShouldQueue
                     }
 
                     $fresh = $document->fresh();
+                    // Filename -CVI- wins over AI "Engineers Instruction" (title contains Instruction).
+                    $aiFolder = trim((string) ($ai['folder'] ?? ''));
+                    if (preg_match('/(?:^|[-_\/])CVI(?:[-_\/]|$)/i', (string) $document->file_name)
+                        || preg_match('/CONFIRMATION\s+OF\s+VERBAL\s+INSTRUCTION|\bCVI\s*No\.?\b/i', (string) ($ai['ocr_text'] ?? '')."\n".$pageText)) {
+                        $ai['folder'] = 'Confirmation Of Verbal Instruction';
+                        $aiFolder = 'Confirmation Of Verbal Instruction';
+                    }
                     $fromAi = app(DocumentMetaService::class)->syncFromAiResult($fresh, $ai);
                     if (! $this->preserveFolder
                         && ! $fresh->folder_locked
-                        && ! empty($fromAi['folder'])) {
+                        && $aiFolder !== ''
+                        && $aiFolder !== '—') {
                         app(DocumentReclassificationService::class)->moveToCategory(
                             $fresh->fresh(),
-                            (string) $fromAi['folder'],
+                            $aiFolder !== '' ? $aiFolder : (string) ($fromAi['folder'] ?? ''),
                             'ai'
                         );
                     }

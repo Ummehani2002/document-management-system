@@ -277,6 +277,7 @@ Rules for folder (choose exactly one from the list):
 - Do not choose Material Submittal because the subject or the letter talks about material submittals. Material Submittal is only the submittal form itself (Material Title, Type of Submittal).
 - Do not choose Engineers Instruction because the company name contains Engineering or the signatory is "Eng.". Engineers Instruction is only when the document title or MAIL TYPE is an Employer's Instruction or Engineer's Instruction.
 - MAIL TYPE "Employers Instruction" or "Employer's Instruction", or a title that starts with Employer's Instruction / Engineers Instruction → Engineers Instruction. The word Instruction by itself is not a work inspection.
+- Confirmation of Verbal Instruction / CVI / CVI No. → Confirmation Of Verbal Instruction. NEVER Engineers Instruction (even though the title contains "Instruction").
 - Use Work Inspection only when the form title is WORK INSPECTION REQUEST or INSPECTION REQUEST.
 - MATERIAL INSPECTION REQUEST / MIR → Material Inspection Request
 - MATERIAL SUBMITTAL / MAT → Material Submittal
@@ -318,6 +319,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - NEVER put footer labels in subject (Raised By, Action Required, For Approval).
 - NEVER put the form/folder name alone in subject (Material Submittal, NCR, RFI, Employer Instruction (EI) Form, …).
 - Employer's / Engineers Instruction (General Information table): title AND subject MUST be the Subject row value (example: "Instruction to Commence Layerworks to walkways, pathways and decking areas"). NEVER use "Employer Instruction (EI) Form", Project Name, Contract Name, or Aconex Ref as subject. reference_no MUST be Aconex Ref when present (example: 1TB02012-012C20-AMA-EMI-CM-0002).
+- Confirmation of Verbal Instruction (CVI): folder MUST be Confirmation Of Verbal Instruction. reference_no MUST be CVI No. (example: PSE20241002-SOKOON-CVI-011). title AND subject MUST be the Subject line (example: "Additional of Trees in K006 Podium Level"). NEVER stamp/cloud text like "39 ADDITIONAL TREES IN K006 FF". NEVER Engineers Instruction.
 - Never leave subject/title/description empty when Title / Subject or Description text is visible.
 - NEVER use DRAWING NO. table rows as title/subject on RFI / correspondence / Shop Drawing Submittal.
 - NEVER paste long body paragraphs into these fields.
@@ -328,6 +330,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - MIR description="Picnic table Round"
   - Shop Drawing Submittal → reference_no=PSE20241028-EHV-SD-HLS-0004 (Ref. No), subject="Shop Drawings for Hardscape Shade Structure Layouts" (Number & Title). NOT EHLD-PSE-SD-HL-SST-001.
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.), subject="Steel Reinforcement" (Material:). NOT APPROVAL Reference, NOT project title.
+  - CVI → folder=Confirmation Of Verbal Instruction, reference_no=PSE20241002-SOKOON-CVI-011 (CVI No.), subject="Additional of Trees in K006 Podium Level". NOT Engineers Instruction, NOT "39 ADDITIONAL TREES IN K006 FF".
   - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER EHLD-PSE-SD-LD-EGL-001.DWG (drop .DWG), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development".
   - Letter → reference_no=700478-P2-S-LTR-0245 (Ref:), subject=Safety Observation Report No. 26. NOT Contract Ref ALJADA/MWC/519.
   - MIR → reference_no=MIR-TWR-LS-049 (Ref. No), subject="Material Inspection Request for Black Wash Sand". NOT Material Submittal Ref MS-TWR-ARCH-194.
@@ -411,8 +414,25 @@ PROMPT;
                 $description = '';
             }
             if (DocumentFilenameParser::looksLikeContractTitleSubject($rawSubject)
-                || $this->looksLikeContractTitleFragment($rawSubject)) {
+                || $this->looksLikeContractTitleFragment($rawSubject)
+                || DocumentFilenameParser::looksLikeStampAnnotationSubject($rawSubject)) {
                 $rawSubject = '';
+            }
+            if (DocumentFilenameParser::looksLikeStampAnnotationSubject($title)) {
+                $title = '';
+            }
+            if (DocumentFilenameParser::looksLikeStampAnnotationSubject($description)) {
+                $description = '';
+            }
+            // CVI form banner must never become Engineers Instruction.
+            $folderHint = trim(implode(' ', array_filter([
+                (string) ($parsed['folder'] ?? ''),
+                $title,
+                $rawSubject,
+                is_string($pageTextHint) ? mb_substr($pageTextHint, 0, 800) : '',
+            ])));
+            if (preg_match('/CONFIRMATION\s+OF\s+VERBAL|\bCVI\s*No\.?\b|(?:^|[^A-Z0-9])CVI(?:[^A-Z0-9]|$)/i', $folderHint)) {
+                $parsed['folder'] = 'Confirmation Of Verbal Instruction';
             }
             $subject = $this->pickSubject($rawSubject, $title, $description, $contractTitle, $material);
             if (($subject === ''
@@ -462,6 +482,10 @@ PROMPT;
         $folder = trim($folder);
         if ($folder === '') {
             return '';
+        }
+
+        if (preg_match('/confirmation\s+of\s+verbal|\bCVI\b/i', $folder)) {
+            return 'Confirmation Of Verbal Instruction';
         }
 
         foreach (DocumentFilenameParser::allDocumentTypes() as $allowed) {

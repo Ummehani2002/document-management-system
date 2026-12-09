@@ -301,6 +301,24 @@ test('material description from the file is used as subject', function () {
     expect($meta['subject'])->toBe('Cast-in-situ concrete for hardscape areas');
 });
 
+test('cvi form is confirmation of verbal instruction not engineers instruction', function () {
+    $filename = 'PSE20241002-SOKOON-CVI-011 - Additional of Trees in K006 Podium Level.pdf';
+    $ocr = "Confirmation of Verbal Instruction (CVI)\n"
+        ."CVI No.: PSE20241002-SOKOON-CVI-011\n"
+        ."Subject: Additional of Trees in K006 Podium Level\n"
+        ."We acknowledge that the following verbal instruction(s) has/have been received:\n"
+        ."39 ADDITIONAL TREES IN K006 FF\n";
+
+    $result = DocumentFilenameParser::classifyForAutomation($filename, $ocr);
+    $meta = DocumentFilenameParser::extractReferenceAndSubject($ocr, $filename);
+
+    expect($result['document_category'])->toBe('Confirmation Of Verbal Instruction');
+    expect($meta['reference_no'])->toBe('PSE20241002-SOKOON-CVI-011');
+    expect($meta['subject'])->toBe('Additional of Trees in K006 Podium Level');
+    expect(DocumentFilenameParser::looksLikeStampAnnotationSubject('39 ADDITIONAL TREES IN K006 FF'))->toBeTrue();
+    expect(DocumentFilenameParser::isUnusableSubject('39 ADDITIONAL TREES IN K006 FF'))->toBeTrue();
+});
+
 test('material submittal subject is material name not contract title', function () {
     $filename = 'PSE20241019-PRS-MAT-HLS-0001- B (2).pdf';
     $ocr = "MATERIAL APPROVAL\nReference No.: PSE20241019-PRS-MAT-HLS-0001\n"
