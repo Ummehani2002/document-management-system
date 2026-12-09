@@ -301,6 +301,20 @@ test('material description from the file is used as subject', function () {
     expect($meta['subject'])->toBe('Cast-in-situ concrete for hardscape areas');
 });
 
+test('shop drawing sheet uses filename drawing no and trailing revision', function () {
+    $filename = 'PSE1008-WIN-SD-CL-DI-08-03.pdf';
+    $ocr = "DRAWING TITLE\nMACHINE ROOM SECTIONS & DETAILS 5/6\n"
+        ."DRAWING NO\nPSE1008-WIM-SD-CL-DI-08\n"
+        ."REV.\n03\n"
+        ."RELATED DRAWINGS\nPEE1006-WIM-SD-CL-048\nRev 00\n";
+
+    $meta = DocumentFilenameParser::extractReferenceAndSubject($ocr, $filename);
+
+    expect($meta['reference_no'])->toBe('PSE1008-WIN-SD-CL-DI-08');
+    expect(DocumentFilenameParser::revisionNumber($ocr, $filename, $meta['reference_no']))->toBe('03');
+    expect($meta['subject'])->toContain('MACHINE ROOM SECTIONS');
+});
+
 test('cvi form is confirmation of verbal instruction not engineers instruction', function () {
     $filename = 'PSE20241002-SOKOON-CVI-011 - Additional of Trees in K006 Podium Level.pdf';
     $ocr = "Confirmation of Verbal Instruction (CVI)\n"

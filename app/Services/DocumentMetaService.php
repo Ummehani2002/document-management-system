@@ -92,10 +92,10 @@ class DocumentMetaService
         }
 
         try {
-            $parsed = DocumentFilenameParser::extractReferenceAndSubject(
-                $document->ocr_text,
-                (string) $document->file_name
-            );
+        $parsed = DocumentFilenameParser::extractReferenceAndSubject(
+            $document->ocr_text,
+            (string) $document->file_name
+        );
         } catch (\Throwable $e) {
             self::reportQuietly($e);
             $parsed = ['reference_no' => '—', 'subject' => '—'];
@@ -605,6 +605,18 @@ class DocumentMetaService
         )) {
             $preferredRef = null;
         }
+        // Standalone shop drawing: AI sibling Drawing No must not beat the uploaded file register.
+        $fileName = (string) $document->file_name;
+        $nameRef = self::normalizeStored((string) (
+            DocumentFilenameParser::extractReferenceAndSubject(null, $fileName)['reference_no'] ?? ''
+        ));
+        if ($preferredRef !== null && $nameRef !== null
+            && preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)
+            && ! DocumentFilenameParser::referencesAreSameDocument($preferredRef, $nameRef)
+            && ! DocumentFilenameParser::referenceExtends($preferredRef, $nameRef)
+            && ! DocumentFilenameParser::referenceExtends($nameRef, $preferredRef)) {
+            $preferredRef = null;
+        }
         if ($labeledRef !== '') {
             $reference = $labeledRef;
         } else {
@@ -613,6 +625,19 @@ class DocumentMetaService
                 $parsed['reference_no'] ?? null,
                 $document->reference_no
             );
+        }
+        if (($reference === '—' || $reference === '' || $reference === null)
+            && $nameRef !== null
+            && preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)) {
+            $reference = $nameRef;
+        } elseif ($nameRef !== null
+            && preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)
+            && is_string($reference)
+            && $reference !== '—'
+            && ! DocumentFilenameParser::referencesAreSameDocument($reference, $nameRef)
+            && ! DocumentFilenameParser::referenceExtends($reference, $nameRef)
+            && ! DocumentFilenameParser::referenceExtends($nameRef, $reference)) {
+            $reference = $nameRef;
         }
         $preferredSubject = self::normalizeStored((string) ($preferred['subject'] ?? ''));
         if ($preferredSubject !== null && (

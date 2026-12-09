@@ -298,7 +298,7 @@ Rules for reference_no (EVERY document type — same rule always):
 - Shop Drawing Submittal: header Ref. No — NOT table DRAWING NO.
 - Email/Aconex cover: never WTRAN/EMPI; use attachment Document No when that is the filed document.
 - Material Submittal without Ref. No: Document No / Doc Trans No only.
-- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference (EHLD-PSE-SD-LD-EGL-001).
+- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference from THIS sheet's title block only (example: PSE1008-WIM-SD-CL-DI-08). NEVER a sibling Drawing No from a key plan, revision cloud, or related-drawings list (example: PEE1006-WIM-SD-CL-048). revision_no MUST be the title-block Rev (example: 03), not 00 from elsewhere.
 
 Rules for description / title / contract_title / subject (EVERY document type):
 - Always fill the separate keys when those labels exist on THIS page. Read by FIELD NAME.
@@ -331,7 +331,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - Shop Drawing Submittal → reference_no=PSE20241028-EHV-SD-HLS-0004 (Ref. No), subject="Shop Drawings for Hardscape Shade Structure Layouts" (Number & Title). NOT EHLD-PSE-SD-HL-SST-001.
   - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.), subject="Steel Reinforcement" (Material:). NOT APPROVAL Reference, NOT project title.
   - CVI → folder=Confirmation Of Verbal Instruction, reference_no=PSE20241002-SOKOON-CVI-011 (CVI No.), subject="Additional of Trees in K006 Podium Level". NOT Engineers Instruction, NOT "39 ADDITIONAL TREES IN K006 FF".
-  - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER EHLD-PSE-SD-LD-EGL-001.DWG (drop .DWG), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development".
+  - Standalone drawing title block → reference_no=PSE1008-WIM-SD-CL-DI-08 (Drawing No), revision_no=03 (Rev), subject="MACHINE ROOM SECTIONS & DETAILS 5/6" (DRAWING TITLE). NOT a sibling Drawing No like PEE1006-WIM-SD-CL-048, NOT Rev 00 from another cell, NOT EDEN-HILLS-001.
   - Letter → reference_no=700478-P2-S-LTR-0245 (Ref:), subject=Safety Observation Report No. 26. NOT Contract Ref ALJADA/MWC/519.
   - MIR → reference_no=MIR-TWR-LS-049 (Ref. No), subject="Material Inspection Request for Black Wash Sand". NOT Material Submittal Ref MS-TWR-ARCH-194.
   - Email attachment packet: page1 AMA02012-WTRAN-180892 ignored; reference_no=1TB02012-012C20-AMA-EMI-CM-0002-C0 from attachment Document No / filename; subject from EI Subject row. NOT WTRAN.

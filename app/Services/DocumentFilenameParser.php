@@ -1190,9 +1190,22 @@ class DocumentFilenameParser
             return self::formatRevisionToken($fromTable);
         }
 
+        // Standalone shop drawing title block: Rev next to Drawing No wins over other Rev cells.
+        $fromTitleBlock = self::revisionFromDrawingTitleBlock($ocrText, $reference === '—' ? '' : $reference);
+        if ($fromTitleBlock !== null) {
+            return self::formatRevisionToken($fromTitleBlock);
+        }
+
+        $fromFilename = self::revisionFromFilename($fileName, $reference === '—' ? '' : $reference);
+        if ($fromFilename !== null
+            && preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)) {
+            // Filename …-08-03 on a shop drawing sheet is more reliable than a stray Rev: 00.
+            return self::formatRevisionToken($fromFilename);
+        }
+
         $revision = self::revisionFromText($ocrText);
         if ($revision === null) {
-            $revision = self::revisionFromFilename($fileName, $reference === '—' ? '' : $reference);
+            $revision = $fromFilename;
         }
         if ($revision === null && preg_match('/(?:[-_]R(?:EV(?:ISION)?)?\.?(\d{1,2}))$/i', $reference, $m)) {
             $revision = $m[1];
@@ -1202,6 +1215,39 @@ class DocumentFilenameParser
         }
 
         return self::formatRevisionToken($revision);
+    }
+
+    /**
+     * Title-block Rev beside Drawing No (e.g. Drawing No PSE1008-WIM-SD-CL-DI-08 / Rev 03).
+     */
+    protected static function revisionFromDrawingTitleBlock(?string $ocrText, string $reference = ''): ?string
+    {
+        $text = trim((string) $ocrText);
+        if ($text === '' || ! preg_match('/DRAWING\s+(?:NO\.?|NUMBER)/i', $text)) {
+            return null;
+        }
+
+        $reference = strtoupper(trim($reference));
+        if ($reference !== '' && $reference !== '—') {
+            $quoted = preg_quote($reference, '/');
+            if (preg_match(
+                '/'.$quoted.'.{0,160}?\bREV(?:ISION)?\.?\s*[:\-]?\s*([A-Z]?\d{1,2})\b/is',
+                $text,
+                $m
+            )) {
+                return strtoupper($m[1]);
+            }
+        }
+
+        if (preg_match(
+            '/DRAWING\s+(?:NO\.?|NUMBER)\s*[:\-]?\s*[A-Z0-9][A-Z0-9\-\/.]{6,}.{0,120}?\bREV(?:ISION)?\.?\s*[:\-]?\s*([A-Z]?\d{1,2})\b/is',
+            $text,
+            $m
+        )) {
+            return strtoupper($m[1]);
+        }
+
+        return null;
     }
 
     /**
@@ -1288,6 +1334,19 @@ class DocumentFilenameParser
                         return $m[$group];
                     }
                 }
+            }
+        }
+
+        // Shop drawing file ending …-DI-08-03 → revision 03 (Drawing No already ends with sheet no).
+        if (preg_match(
+            '/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i',
+            $stem
+        ) && preg_match('/-(\d{2})$/u', $stem, $m)) {
+            $withoutRev = preg_replace('/-\d{2}$/u', '', $stem) ?? $stem;
+            if ($reference === '' || str_ends_with(strtoupper($withoutRev), strtoupper($reference))
+                || str_contains(strtoupper($withoutRev), strtoupper($reference))
+                || preg_match('/-(?:SD|SDR|SDS)-(?:[A-Z0-9]+-)*\d+$/i', $withoutRev)) {
+                return $m[1];
             }
         }
 
@@ -1430,6 +1489,16 @@ class DocumentFilenameParser
         if (self::looksLikeDrawingSheetRegister($filenameReference)
             && (self::looksLikeWeakProjectSlugReference($ocrReference)
                 || ! self::looksLikeDrawingSheetRegister($ocrReference))) {
+            return true;
+        }
+
+        // Sibling Drawing No on the same sheet (PEE1006-…-048) must not replace the uploaded file
+        // (PSE1008-…-DI-08). Filename / this sheet's Drawing No always wins.
+        if (self::looksLikeDrawingSheetRegister($filenameReference)
+            && self::looksLikeDrawingSheetRegister($ocrReference)
+            && ! self::referencesAreSameDocument($ocrReference, $filenameReference)
+            && ! self::referenceExtends($ocrReference, $filenameReference)
+            && ! self::referenceExtends($filenameReference, $ocrReference)) {
             return true;
         }
 
@@ -3473,6 +3542,16 @@ class DocumentFilenameParser
         $name = preg_replace('/[\s\-_]+[A-Z]\d?\s*$/iu', '', $name) ?? $name;
         $name = preg_replace('/-\s+[A-Z]\d?\s*$/iu', '', $name) ?? $name;
         $name = trim($name, " \t-_");
+
+        // Shop drawing sheet with trailing revision: PSE1008-WIN-SD-CL-DI-08-03
+        // → Drawing No PSE1008-WIN-SD-CL-DI-08 (Rev 03 is not part of the reference).
+        if (preg_match(
+            '/^((?:[A-Z0-9]+-){2,}(?:SD|SDR|SDS)(?:-[A-Z0-9]+)*-\d+)-(\d{2})$/iu',
+            $name,
+            $m
+        )) {
+            return ['reference_no' => strtoupper(trim((string) $m[1])), 'subject' => ''];
+        }
 
         // Register-only Material Approval / MAT / MIR names (no subject text in filename).
         if (preg_match(

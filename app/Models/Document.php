@@ -144,6 +144,18 @@ class Document extends Model
             if (\App\Services\DocumentFilenameParser::looksLikeStampAnnotationSubject($subject)) {
                 return false;
             }
+            // Shop drawing filename must unlock when AI stored a sibling Drawing No / wrong Rev.
+            $fileName = (string) ($this->file_name ?? '');
+            if (preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)) {
+                $fromName = \App\Services\DocumentFilenameParser::extractReferenceAndSubject(null, $fileName);
+                $nameRef = trim((string) ($fromName['reference_no'] ?? ''));
+                if ($nameRef !== '' && $nameRef !== '—'
+                    && ! \App\Services\DocumentFilenameParser::referencesAreSameDocument($reference, $nameRef)
+                    && ! \App\Services\DocumentFilenameParser::referenceExtends($reference, $nameRef)
+                    && ! \App\Services\DocumentFilenameParser::referenceExtends($nameRef, $reference)) {
+                    return false;
+                }
+            }
 
             return true;
         }
