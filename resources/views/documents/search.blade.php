@@ -964,7 +964,11 @@
                                         @if(
                                             !empty($doc->file_available)
                                             && ! $doc->metaIsManuallyReviewed()
-                                            && ($subject === '—' || \App\Services\DocumentFilenameParser::isUnusableSubject($subject))
+                                            && (
+                                                $subject === '—'
+                                                || \App\Services\DocumentFilenameParser::isUnusableSubject($subject)
+                                                || \App\Services\DocumentFilenameParser::looksLikeContractTitleSubject($subject)
+                                            )
                                             && \App\Services\DocumentFilenameParser::shouldAttemptBrowserSubjectOcr($doc->ocr_text, $subject, (string) $doc->file_name, $referenceNo)
                                         )
                                             data-needs-ocr="1"
@@ -1152,7 +1156,11 @@
                                 @if(
                                     !empty($doc->file_available)
                                     && ! $doc->metaIsManuallyReviewed()
-                                    && ($subject === '—' || \App\Services\DocumentFilenameParser::isUnusableSubject($subject))
+                                    && (
+                                        $subject === '—'
+                                        || \App\Services\DocumentFilenameParser::isUnusableSubject($subject)
+                                        || \App\Services\DocumentFilenameParser::looksLikeContractTitleSubject($subject)
+                                    )
                                     && \App\Services\DocumentFilenameParser::shouldAttemptBrowserSubjectOcr($doc->ocr_text, $subject, (string) $doc->file_name, $referenceNo)
                                 )
                                     data-needs-ocr="1"
@@ -2166,7 +2174,7 @@
 {{-- Browser OCR for scanned forms (Cloud has no Tesseract). Reads Title/Subject from page 1–2. --}}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
-<script src="{{ asset('js/dms-pdf-ocr.js') }}?v=20261209a"></script>
+<script src="{{ asset('js/dms-pdf-ocr.js') }}?v=20261209b"></script>
 <script>
 (function () {
     var csrf = document.querySelector('meta[name="csrf-token"]');
@@ -2181,6 +2189,17 @@
         return Array.prototype.slice.call(document.querySelectorAll('.doc-subject-cell[data-needs-ocr="1"]'));
     }
 
+    function subjectLooksBlank(value) {
+        var text = String(value || '').trim();
+        return text === '' || text === '—' || text === 'Reading…';
+    }
+
+    function subjectLooksLikeContractTitle(value) {
+        var text = String(value || '');
+        return /SUPPLY\s*(?:&|AND)\s*INSTALLATION/i.test(text)
+            && /(?:JOURI\s+HILLS|EDEN\s+HILLS|DUBAI\s+HILLS|WASL\s+GATE|PUBLIC\s+REALM)/i.test(text);
+    }
+
     async function fillSubject(cell) {
         var viewUrl = cell.getAttribute('data-view-url');
         var ocrUrl = cell.getAttribute('data-ocr-url');
@@ -2188,13 +2207,12 @@
         if (!viewUrl || !ocrUrl) {
             return;
         }
-        var triedKey = 'dms-ocr-tried:v8:' + docId;
+        var triedKey = 'dms-ocr-tried:v9:' + docId;
         try {
             if (sessionStorage.getItem(triedKey) === '1') {
                 cell.removeAttribute('data-needs-ocr');
                 return;
             }
-            sessionStorage.setItem(triedKey, '1');
         } catch (e) {}
         cell.textContent = 'Reading…';
         cell.removeAttribute('data-needs-ocr');
@@ -2203,11 +2221,11 @@
             if (!finished && cell.textContent === 'Reading…') {
                 cell.textContent = '—';
             }
-        }, 45000);
+        }, 90000);
         try {
             var text = await window.DmsPdfOcr.extractPdfFormText(viewUrl, {
                 maxPages: 2,
-                timeoutMs: 40000,
+                timeoutMs: 80000,
                 aiExtractUrl: visionAiEnabled ? formFieldsExtractUrl : '',
                 csrf: csrf,
                 documentId: docId
@@ -2231,7 +2249,17 @@
                 throw new Error('save failed');
             }
             var data = await response.json();
-            cell.textContent = data.subject || '—';
+            var nextSubject = data.subject || '—';
+            if (subjectLooksLikeContractTitle(nextSubject)) {
+                nextSubject = '—';
+            }
+            cell.textContent = nextSubject;
+            // Only remember a successful read — blank/contract-title must retry on refresh.
+            if (!subjectLooksBlank(nextSubject) && !subjectLooksLikeContractTitle(nextSubject)) {
+                try {
+                    sessionStorage.setItem(triedKey, '1');
+                } catch (e) {}
+            }
             var refCell = document.querySelector('.doc-ref-cell[data-doc-id="' + docId + '"]');
             if (refCell && data.reference_no) {
                 refCell.textContent = data.reference_no;

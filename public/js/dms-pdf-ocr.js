@@ -91,7 +91,22 @@
         return canvas;
     }
 
+    function looksLikeContractTitleOnly(text) {
+        var value = String(text || '');
+        if (/Material\s*[:\-]\s*[A-Za-z]/i.test(value)
+            || /Material\s+Submittal\s+for\b/i.test(value)
+            || /Material\s+Description\s*[:\-]?\s*[A-Za-z0-9]/i.test(value)
+            || /Material\s+Title\s*[:\-]?\s*[A-Za-z0-9]/i.test(value)) {
+            return false;
+        }
+        return /SUPPLY\s*(?:&|AND)\s*INSTALLATION/i.test(value)
+            && /(?:JOURI\s+HILLS|EDEN\s+HILLS|DUBAI\s+HILLS|WASL\s+GATE|PUBLIC\s+REALM)/i.test(value);
+    }
+
     function hasFilledSubjectPhrase(text) {
+        if (looksLikeContractTitleOnly(text)) {
+            return false;
+        }
         return /Inspection\s+request\s+for\b/i.test(text)
             || /Material\s+Submittal\s+for\b/i.test(text)
             || /Material\s+Inspection\s+(?:request|for)\s+[A-Za-z0-9(]/i.test(text)
@@ -188,6 +203,7 @@
         }
         onProgress('AI reading Description / Title…');
         var image = await renderFirstPageJpeg(source, 2.0);
+        var pageText = String(options.pageTextHint || '').trim();
         var res = await fetch(options.aiExtractUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -200,7 +216,8 @@
             body: JSON.stringify({
                 image: image.dataUrl,
                 mime: image.mime,
-                document_id: options.documentId || null
+                document_id: options.documentId || null,
+                page_text: pageText ? pageText.slice(0, 12000) : null
             })
         });
         if (res.status === 503) {
@@ -271,21 +288,28 @@
         var onProgress = typeof options.onProgress === 'function' ? options.onProgress : function () {};
 
         var work = (async function () {
-            // The printed page wins when it already has Reference Number / Mail Type.
-            // A wrong AI summary must not replace that text.
+            // Typed text layer wins only when it already has a real Subject / Material name.
+            // Contract Title alone (JOURI HILLS SUPPLY & INSTALLATION…) is not enough —
+            // keep going to vision / OCR so Material: can fill Document Subject.
             var embedded = '';
             try {
                 embedded = await extractEmbeddedPageText(source, 2);
             } catch (err) {
                 embedded = '';
             }
-            if (pageTextHasMailHeader(embedded) || embeddedLooksLikePage(embedded)) {
+            var embeddedUsable = embedded
+                && !looksLikeContractTitleOnly(embedded)
+                && (pageTextHasMailHeader(embedded) || hasFilledSubjectPhrase(embedded));
+            if (embeddedUsable) {
                 return embedded;
             }
 
             try {
-                var ai = await extractViaAi(source, options, onProgress);
-                if (ai && ai.subject && ai.subject !== '—' && ai.ocr_text) {
+                var aiOptions = Object.assign({}, options, { pageTextHint: embedded || '' });
+                var ai = await extractViaAi(source, aiOptions, onProgress);
+                if (ai && ai.subject && ai.subject !== '—' && ai.ocr_text
+                    && !looksLikeContractTitleOnly(ai.subject)
+                    && !looksLikeContractTitleOnly(ai.ocr_text)) {
                     return ai.ocr_text;
                 }
                 if (ai && ai.ocr_text && hasFilledSubjectPhrase(ai.ocr_text)) {
@@ -295,7 +319,12 @@
                 console.warn('AI form extract skipped', err);
             }
 
-            return extractWithTesseract(source, options, onProgress);
+            var tess = await extractWithTesseract(source, options, onProgress);
+            if (tess && tess.length >= 20) {
+                return tess;
+            }
+            // Last resort: typed layer even if weak (better than empty for Ref. No.).
+            return embedded || tess || '';
         })();
 
         return withTimeout(work, timeoutMs, 'PDF form OCR');

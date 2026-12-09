@@ -72,7 +72,8 @@ class FormFieldVisionExtractor
         $subject = trim((string) ($result['subject'] ?? ''));
         $reference = trim((string) ($result['reference_no'] ?? ''));
         $subjectBlank = $subject === '' || $subject === '—'
-            || DocumentFilenameParser::isUnusableSubject($subject);
+            || DocumentFilenameParser::isUnusableSubject($subject)
+            || DocumentFilenameParser::looksLikeContractTitleSubject($subject);
         $referenceBlank = $reference === '' || $reference === '—';
         $blob = (string) $pageTextHint.' '.$subject.' '.$reference.' '.(string) ($result['ocr_text'] ?? '');
 
@@ -395,7 +396,10 @@ PROMPT;
                 $material = DocumentFilenameParser::subjectFromMaterialField($pageTextHint);
             }
             $subject = $this->pickSubject($rawSubject, $title, $description, $contractTitle, $material);
-            if (($subject === '' || DocumentFilenameParser::isUnusableSubject($subject)) && $material !== '') {
+            if (($subject === ''
+                || DocumentFilenameParser::isUnusableSubject($subject)
+                || DocumentFilenameParser::looksLikeContractTitleSubject($subject))
+                && $material !== '') {
                 $subject = $material;
             }
             $folder = trim((string) ($parsed['folder'] ?? ''));
@@ -405,8 +409,10 @@ PROMPT;
             if ($subject !== '' && preg_match('/Approved\s+as\s+noted|^R\.?\d+(?:\s*\([A-Z]\))?/i', $subject)) {
                 $subject = '';
             }
-            if ($subject !== '' && DocumentFilenameParser::isUnusableSubject($subject) && $material !== '') {
-                $subject = $material;
+            if ($subject !== ''
+                && (DocumentFilenameParser::isUnusableSubject($subject)
+                    || DocumentFilenameParser::looksLikeContractTitleSubject($subject))) {
+                $subject = $material !== '' ? $material : '';
             }
 
             if ($subject === '' && $reference === '' && $folder === '') {
@@ -414,7 +420,7 @@ PROMPT;
             }
 
             $ocrText = $this->toOcrText($reference, $subject, $folder, $revision, $contractTitle, $description);
-            if ($material !== '' && $subject !== '' && strcasecmp($material, $subject) === 0) {
+            if ($material !== '') {
                 $ocrText = trim($ocrText."\nMaterial:\n".$material);
             }
 

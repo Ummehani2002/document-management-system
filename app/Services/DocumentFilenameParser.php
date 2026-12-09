@@ -958,7 +958,7 @@ class DocumentFilenameParser
             return false;
         }
 
-        if ($subject !== '—' && self::isJunkSubject($subject)) {
+        if ($subject !== '—' && (self::isJunkSubject($subject) || self::looksLikeContractTitleSubject($subject))) {
             $subject = '—';
         }
 
@@ -967,6 +967,14 @@ class DocumentFilenameParser
         // A mail number was stored as the reference. Read the page image so AI can
         // take the field labeled Reference Number instead.
         if (preg_match('/-EMPI-/i', $ref) && ! preg_match('/REFERENCE\s+NUMBER/i', $ocr)) {
+            return true;
+        }
+
+        // Contract Title in OCR without Material: → still read the page image.
+        if ($subject === '—'
+            && $ocr !== ''
+            && self::looksLikeContractTitleSubject($ocr)
+            && self::subjectFromMaterialField($ocr) === '') {
             return true;
         }
 

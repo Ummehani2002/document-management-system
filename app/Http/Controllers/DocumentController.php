@@ -1678,6 +1678,7 @@ class DocumentController extends Controller
             'image' => ['required', 'string', 'min:100', 'max:9000000'],
             'mime' => ['nullable', 'string', 'max:40'],
             'document_id' => ['nullable', 'integer', 'min:1'],
+            'page_text' => ['nullable', 'string', 'max:20000'],
         ]);
 
         if (! empty($data['document_id'])) {
@@ -1685,9 +1686,11 @@ class DocumentController extends Controller
             $this->authorizeDocument($document);
         }
 
+        $pageTextHint = trim((string) ($data['page_text'] ?? ''));
         $result = $vision->extractFromImageBase64(
             (string) $data['image'],
-            (string) ($data['mime'] ?? 'image/jpeg')
+            (string) ($data['mime'] ?? 'image/jpeg'),
+            $pageTextHint !== '' ? $pageTextHint : null
         );
 
         if ($result === null) {
