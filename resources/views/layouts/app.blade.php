@@ -727,22 +727,22 @@
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            padding: 0 12px 12px;
+            padding: 0 10px 10px;
         }
 
         body.dms-search-shell .main-content .container {
             max-width: none !important;
             width: 100%;
-            margin: 10px 0 0;
+            margin: 8px 0 0;
             flex: 1 1 auto;
             min-height: 0;
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            padding: 16px 18px 12px;
+            padding: 12px 14px 10px;
             box-sizing: border-box;
             border: 1px solid #edebe9;
-            border-radius: 10px;
+            border-radius: 8px;
             box-shadow: none;
             background: #fff;
         }

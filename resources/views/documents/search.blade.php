@@ -4,24 +4,17 @@
 
 <div class="dms-search-layout">
 <div class="dms-search-chrome">
-<div class="dms-page-header">
-    <div>
-        <p class="dms-page-kicker">Library</p>
-        <h2>Search Documents</h2>
-        <p class="dms-page-lead">Find files by name, reference, subject, folder, or project — with Excel-style column filters.</p>
-    </div>
-</div>
-
-@if(!empty($needsReviewCount))
-    <div class="dms-needs-review-banner" style="margin: 0 0 16px; padding: 12px 14px; border: 1px solid #f1c40f; background: #fff8e1; border-radius: 2px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;">
-        <div>
-            <strong>{{ (int) $needsReviewCount }}</strong> document{{ (int) $needsReviewCount === 1 ? '' : 's' }} need review of reference / subject.
-        </div>
-        <a href="{{ route('documents.search', array_filter(['needs_review' => 1, 'entity_id' => $entityId ?? $currentEntityId ?? null, 'project_id' => request('project_id') ?: null])) }}" style="font-weight:600;">
-            {{ !empty($needsReviewOnly) ? 'Showing needs review' : 'Show needs review' }}
+<div class="dms-search-title-row">
+    <h2>Search Documents</h2>
+    @if(!empty($needsReviewCount))
+        <a
+            class="dms-search-review-link"
+            href="{{ route('documents.search', array_filter(['needs_review' => 1, 'entity_id' => $entityId ?? $currentEntityId ?? null, 'project_id' => request('project_id') ?: null])) }}"
+        >
+            {{ !empty($needsReviewOnly) ? 'Showing needs review' : ((int) $needsReviewCount).' need review' }}
         </a>
-    </div>
-@endif
+    @endif
+</div>
 
 <style>
     .dms-search-layout {
@@ -36,46 +29,59 @@
         flex: 0 0 auto;
     }
 
-    .dms-search-chrome .dms-page-header {
-        margin-bottom: 14px;
-        padding-bottom: 12px;
-        border-bottom-color: #edebe9;
+    .dms-search-title-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 10px;
+        padding: 0;
+        border: none;
     }
 
-    .dms-search-chrome .dms-page-header h2 {
-        font-size: 1.4rem;
+    .dms-search-title-row h2 {
+        margin: 0;
+        font-size: 1.2rem;
         font-weight: 600;
         letter-spacing: -0.02em;
         color: #0b1f3a;
+        line-height: 1.2;
     }
 
-    .dms-search-chrome .dms-page-lead {
-        color: #605e5c;
-        font-size: 0.875rem;
+    .dms-search-review-link {
+        flex: 0 0 auto;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #0078d4;
+        text-decoration: none;
+        white-space: nowrap;
     }
 
-    .dms-search-chrome .dms-needs-review-banner {
-        margin: 0 0 12px !important;
-        padding: 10px 14px !important;
-        border: 1px solid #f1c40f33 !important;
-        background: #fffbeb !important;
-        border-radius: 6px !important;
+    .dms-search-review-link:hover {
+        text-decoration: underline;
     }
 
     .dms-search-chrome .search-form {
-        margin: 0 0 12px;
-        padding: 14px 16px 12px;
-        background: #fff;
+        margin: 0 0 8px;
+        padding: 10px 12px;
+        background: #faf9f8;
         border: 1px solid #edebe9;
-        border-radius: 8px;
+        border-radius: 6px;
         box-shadow: none;
+    }
+
+    .dms-search-chrome .search-form > div {
+        margin-bottom: 0 !important;
+        gap: 10px !important;
+        align-items: flex-end !important;
     }
 
     .dms-search-chrome .search-form label {
         color: #605e5c;
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         font-weight: 600;
         letter-spacing: 0.01em;
+        margin-bottom: 3px !important;
     }
 
     .dms-search-chrome .search-form input[type="text"],
@@ -84,8 +90,10 @@
         border-radius: 4px !important;
         background: #fff !important;
         color: #201f1e;
-        font-size: 0.875rem;
-        min-height: 34px;
+        font-size: 0.84rem;
+        min-height: 32px;
+        padding: 6px 10px !important;
+        margin: 0 !important;
         box-shadow: none !important;
     }
 
@@ -98,13 +106,21 @@
 
     .dms-search-chrome .search-form button[type="submit"] {
         border-radius: 4px;
-        padding: 8px 18px;
+        padding: 7px 16px;
+        margin: 0 !important;
         font-weight: 600;
         background: #0b1f3a;
+        min-height: 32px;
     }
 
     .dms-search-chrome .search-form button[type="submit"]:hover {
         background: #163a66;
+    }
+
+    .dms-search-chrome .search-form .dms-search-submit-wrap {
+        flex: 0 0 auto !important;
+        min-width: auto !important;
+        width: auto !important;
     }
 
     .dms-search-body {
@@ -133,9 +149,10 @@
 
     .dms-search-count {
         flex: 0 0 auto;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         color: #605e5c;
         padding: 0 2px;
+        margin-top: 2px;
     }
 
     .dms-search-body .bulk-toolbar {
@@ -1127,8 +1144,9 @@
                         Needs review only
                     </label>
                 </div>
-                <div style="flex: 0 0 100%;">
-                    <button type="submit" style="margin: 4px 0 0; padding: 9px 22px;">Search</button>
+                <div class="dms-search-submit-wrap">
+                    <label for="dms-search-submit" style="display:block;visibility:hidden;margin:0;">Search</label>
+                    <button type="submit" id="dms-search-submit">Search</button>
                 </div>
             </div>
         </form>
