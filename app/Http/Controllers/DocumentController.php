@@ -6,6 +6,7 @@ use App\Models\Discipline;
 use App\Models\Document;
 use App\Models\Entity;
 use App\Models\Project;
+use App\Models\User;
 use App\Models\UserActivity;
 use App\Jobs\ProcessOCR;
 use App\Jobs\SendSharedDocumentEmail;
@@ -559,9 +560,22 @@ class DocumentController extends Controller
         $mainFolder = trim((string) $request->input('main_folder', ''));
         $filterName = trim((string) $request->input('filter_name', ''));
         $filterReference = trim((string) $request->input('filter_reference', ''));
+        $filterRevision = trim((string) $request->input('filter_revision', ''));
         $filterSubject = trim((string) $request->input('filter_subject', ''));
         $filterFolder = trim((string) $request->input('filter_folder', ''));
         $filterProject = trim((string) $request->input('filter_project', ''));
+        $sort = strtolower(trim((string) $request->input('sort', '')));
+        $sortDir = strtolower(trim((string) $request->input('dir', 'asc'))) === 'desc' ? 'desc' : 'asc';
+        $allowedSorts = [
+            'name' => 'documents.file_name',
+            'reference' => 'documents.reference_no',
+            'revision' => 'documents.revision_no',
+            'subject' => 'documents.subject',
+            'folder' => 'documents.document_type',
+            'project' => 'projects.project_number',
+            'modified' => 'documents.updated_at',
+            'modified_by' => 'users.name',
+        ];
         $needsReviewOnly = $request->boolean('needs_review');
         $fromSidebar = (bool) $request->boolean('from_sidebar');
         $folderTree = DocumentFilenameParser::sidebarFolderTree();
@@ -570,6 +584,7 @@ class DocumentController extends Controller
             && (! $projectId || ! $entityId);
         $hasColumnFilters = $filterName !== ''
             || $filterReference !== ''
+            || $filterRevision !== ''
             || $filterSubject !== ''
             || $filterFolder !== ''
             || $filterProject !== '';
@@ -762,11 +777,21 @@ class DocumentController extends Controller
             }
             if ($filterReference !== '') {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $filterReference) . '%';
-                $query->whereRaw('LOWER(file_name) LIKE LOWER(?)', [$like]);
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(COALESCE(reference_no, \'\')) LIKE LOWER(?)', [$like])
+                        ->orWhereRaw('LOWER(file_name) LIKE LOWER(?)', [$like]);
+                });
+            }
+            if ($filterRevision !== '') {
+                $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $filterRevision) . '%';
+                $query->whereRaw('LOWER(COALESCE(revision_no, \'\')) LIKE LOWER(?)', [$like]);
             }
             if ($filterSubject !== '') {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $filterSubject) . '%';
-                $query->whereRaw('LOWER(COALESCE(ocr_text, \'\')) LIKE LOWER(?)', [$like]);
+                $query->where(function ($q) use ($like) {
+                    $q->whereRaw('LOWER(COALESCE(subject, \'\')) LIKE LOWER(?)', [$like])
+                        ->orWhereRaw('LOWER(COALESCE(ocr_text, \'\')) LIKE LOWER(?)', [$like]);
+                });
             }
             if ($filterFolder !== '') {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $filterFolder) . '%';
@@ -788,6 +813,31 @@ class DocumentController extends Controller
             );
             if ($latestIds !== []) {
                 $query->whereIn('id', $latestIds);
+            }
+
+            if (isset($allowedSorts[$sort])) {
+                if ($sort === 'project') {
+                    $query->orderBy(
+                        Project::query()
+                            ->select('project_number')
+                            ->whereColumn('projects.id', 'documents.project_id')
+                            ->limit(1),
+                        $sortDir
+                    );
+                } elseif ($sort === 'modified_by') {
+                    $query->orderBy(
+                        User::query()
+                            ->select('name')
+                            ->whereColumn('users.id', 'documents.modified_by_user_id')
+                            ->limit(1),
+                        $sortDir
+                    );
+                } else {
+                    $query->orderBy($allowedSorts[$sort], $sortDir);
+                }
+                $query->orderByDesc('documents.id');
+            } else {
+                $query->orderByDesc('documents.updated_at')->orderByDesc('documents.id');
             }
 
             // Listing does not need full OCR payloads (can be huge and blow Cloud memory).

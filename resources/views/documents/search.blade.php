@@ -22,56 +22,59 @@
 @endif
 
 <style>
-    .dms-col-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        min-width: 0;
+    .dms-col-filterable {
+        position: relative;
     }
 
-    .dms-col-header > span {
+    .dms-col-menu-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        max-width: 100%;
+        margin: 0;
+        padding: 2px 4px;
+        border: none;
+        border-radius: 2px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: inherit;
+        text-transform: inherit;
+        letter-spacing: inherit;
+        cursor: pointer;
+        text-align: left;
+    }
+
+    .dms-col-menu-trigger:hover,
+    .dms-col-menu-trigger[aria-expanded="true"],
+    .dms-col-menu-trigger.is-active {
+        background: #edebe9;
+        color: #201f1e;
+    }
+
+    .dms-col-menu-trigger.is-active {
+        color: #0078d4;
+        background: #deecf9;
+    }
+
+    .dms-col-menu-label {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
-    .dms-col-filterable {
-        position: relative;
-    }
-
-    .dms-col-filter-btn {
+    .dms-col-sort-badge {
         flex: 0 0 auto;
-        width: 22px;
-        height: 22px;
-        padding: 0;
-        border: none;
-        border-radius: 2px;
-        background: transparent;
-        color: #605e5c;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        font-size: 0.75rem;
         line-height: 1;
     }
 
-    .dms-col-filter-btn:hover,
-    .dms-col-filter-btn[aria-expanded="true"] {
-        background: #edebe9;
-        color: #201f1e;
-    }
-
-    .dms-col-filter-btn.is-active {
-        color: #0078d4;
-        background: #deecf9;
-    }
-
-    .dms-col-filter-btn svg {
+    .dms-col-chevron {
+        flex: 0 0 auto;
         width: 12px;
         height: 12px;
-        display: block;
+        opacity: 0.75;
     }
 
     .dms-col-filter-menu {
@@ -80,31 +83,66 @@
         top: calc(100% - 2px);
         left: 0;
         z-index: 40;
-        width: 240px;
-        padding: 12px;
+        width: 220px;
+        padding: 6px 0;
         background: #fff;
         border: 1px solid #e1dfdd;
         border-radius: 2px;
         box-shadow: 0 6.4px 14.4px rgba(0, 0, 0, 0.13), 0 1.2px 3.6px rgba(0, 0, 0, 0.11);
         text-align: left;
         font-weight: 400;
+        text-transform: none;
+        letter-spacing: normal;
+        color: #323130;
     }
 
     .dms-col-filter-menu.is-open {
         display: block;
     }
 
-    .dms-col-filter-menu label {
+    .dms-col-menu-item {
         display: block;
-        margin: 0 0 6px;
+        width: 100%;
+        margin: 0;
+        padding: 8px 14px;
+        border: none;
+        background: transparent;
+        color: #323130;
+        font-size: 0.85rem;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .dms-col-menu-item:hover {
+        background: #f3f2f1;
+    }
+
+    .dms-col-menu-divider {
+        height: 1px;
+        margin: 6px 0;
+        background: #edebe9;
+    }
+
+    .dms-col-menu-section-label {
+        padding: 6px 14px 4px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #605e5c;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+    }
+
+    .dms-col-filter-label {
+        display: block;
+        margin: 0 14px 6px;
         font-size: 0.75rem;
         color: #605e5c;
     }
 
     .dms-col-filter-menu input {
-        width: 100%;
+        width: calc(100% - 28px);
         box-sizing: border-box;
-        margin: 0 0 10px;
+        margin: 0 14px 10px;
         padding: 6px 8px;
         border: 1px solid #8a8886;
         border-radius: 2px;
@@ -120,6 +158,7 @@
         display: flex;
         justify-content: flex-end;
         gap: 8px;
+        padding: 0 14px 8px;
     }
 
     .dms-col-filter-actions button {
@@ -914,17 +953,17 @@
                         <thead>
                             <tr>
                                 <th class="bulk-col"><input type="checkbox" class="bulk-select-all" aria-label="Select all documents"></th>
-                                @include('documents.partials.column-filter-th', ['label' => 'Name', 'filterKey' => 'filter_name'])
-                                @include('documents.partials.column-filter-th', ['label' => 'Reference No', 'filterKey' => 'filter_reference'])
-                                <th>Revision No</th>
-                                @include('documents.partials.column-filter-th', ['label' => 'Subject', 'filterKey' => 'filter_subject'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Name', 'filterKey' => 'filter_name', 'sortKey' => 'name'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Reference No', 'filterKey' => 'filter_reference', 'sortKey' => 'reference'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Revision No', 'filterKey' => 'filter_revision', 'sortKey' => 'revision'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Subject', 'filterKey' => 'filter_subject', 'sortKey' => 'subject'])
                                 <th>Project Discipline</th>
-                                @include('documents.partials.column-filter-th', ['label' => 'Project Number', 'filterKey' => 'filter_project'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Project Number', 'filterKey' => 'filter_project', 'sortKey' => 'project'])
                                 <th>Project Name</th>
                                 <th>Project Client</th>
                                 <th>Project Consultant</th>
-                                <th>Modified</th>
-                                <th>Modified By</th>
+                                @include('documents.partials.column-filter-th', ['label' => 'Modified', 'sortKey' => 'modified'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Modified By', 'sortKey' => 'modified_by'])
                                 <th class="text-center" style="width: 48px;"></th>
                             </tr>
                         </thead>
@@ -1109,14 +1148,14 @@
                 <thead>
                     <tr>
                         <th class="bulk-col"><input type="checkbox" class="bulk-select-all" aria-label="Select all documents"></th>
-                        @include('documents.partials.column-filter-th', ['label' => 'Name', 'filterKey' => 'filter_name'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Reference No', 'filterKey' => 'filter_reference'])
-                        <th>Revision No</th>
-                        @include('documents.partials.column-filter-th', ['label' => 'Subject', 'filterKey' => 'filter_subject'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Folder', 'filterKey' => 'filter_folder'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Project', 'filterKey' => 'filter_project'])
-                        <th>Modified</th>
-                        <th>Modified By</th>
+                        @include('documents.partials.column-filter-th', ['label' => 'Name', 'filterKey' => 'filter_name', 'sortKey' => 'name'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Reference No', 'filterKey' => 'filter_reference', 'sortKey' => 'reference'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Revision No', 'filterKey' => 'filter_revision', 'sortKey' => 'revision'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Subject', 'filterKey' => 'filter_subject', 'sortKey' => 'subject'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Folder', 'filterKey' => 'filter_folder', 'sortKey' => 'folder'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Project', 'filterKey' => 'filter_project', 'sortKey' => 'project'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Modified', 'sortKey' => 'modified'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Modified By', 'sortKey' => 'modified_by'])
                         <th style="text-align: center; width: 48px;"></th>
                     </tr>
                 </thead>
@@ -2081,38 +2120,58 @@
 
 <script>
 (function () {
-    function closeAllFilterMenus(exceptKey) {
+    function closeAllColumnMenus(exceptId) {
         document.querySelectorAll('.dms-col-filter-menu.is-open').forEach(function (menu) {
-            var key = menu.getAttribute('data-filter-menu');
-            if (exceptKey && key === exceptKey) return;
+            var id = menu.getAttribute('data-col-menu');
+            if (exceptId && id === exceptId) return;
             menu.classList.remove('is-open');
-            var btn = document.querySelector('[data-filter-toggle="' + key + '"]');
+            var btn = document.querySelector('[data-col-menu-toggle="' + id + '"]');
             if (btn) btn.setAttribute('aria-expanded', 'false');
         });
     }
 
-    function setFilterParam(key, value) {
+    function navigateWithParams(mutator) {
         var url = new URL(window.location.href);
-        value = (value || '').trim();
-        if (value === '') {
-            url.searchParams.delete(key);
-        } else {
-            url.searchParams.set(key, value);
-        }
+        mutator(url.searchParams);
         url.searchParams.delete('page');
         window.location.href = url.toString();
     }
 
+    function setFilterParam(key, value) {
+        navigateWithParams(function (params) {
+            value = (value || '').trim();
+            if (value === '') {
+                params.delete(key);
+            } else {
+                params.set(key, value);
+            }
+        });
+    }
+
+    function setSort(sortKey, dir) {
+        navigateWithParams(function (params) {
+            params.set('sort', sortKey);
+            params.set('dir', dir === 'desc' ? 'desc' : 'asc');
+        });
+    }
+
+    function clearSort() {
+        navigateWithParams(function (params) {
+            params.delete('sort');
+            params.delete('dir');
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-filter-toggle]').forEach(function (btn) {
+        document.querySelectorAll('[data-col-menu-toggle]').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
-                var key = btn.getAttribute('data-filter-toggle');
-                var menu = document.querySelector('[data-filter-menu="' + key + '"]');
+                var id = btn.getAttribute('data-col-menu-toggle');
+                var menu = document.querySelector('[data-col-menu="' + id + '"]');
                 if (!menu) return;
                 var willOpen = !menu.classList.contains('is-open');
-                closeAllFilterMenus(willOpen ? key : null);
+                closeAllColumnMenus(willOpen ? id : null);
                 menu.classList.toggle('is-open', willOpen);
                 btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
                 if (willOpen) {
@@ -2124,12 +2183,28 @@
             });
         });
 
+        document.querySelectorAll('[data-sort-set]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                setSort(btn.getAttribute('data-sort-set'), btn.getAttribute('data-sort-dir') || 'asc');
+            });
+        });
+
+        document.querySelectorAll('[data-sort-clear]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                clearSort();
+            });
+        });
+
         document.querySelectorAll('[data-filter-apply]').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
                 var key = btn.getAttribute('data-filter-apply');
-                var menu = document.querySelector('[data-filter-menu="' + key + '"]');
+                var menu = btn.closest('.dms-col-filter-menu');
                 var input = menu ? menu.querySelector('input[name="' + key + '"]') : null;
                 setFilterParam(key, input ? input.value : '');
             });
@@ -2150,7 +2225,7 @@
                     e.preventDefault();
                     setFilterParam(input.name, input.value);
                 } else if (e.key === 'Escape') {
-                    closeAllFilterMenus();
+                    closeAllColumnMenus();
                 }
             });
             input.addEventListener('click', function (e) {
@@ -2159,7 +2234,7 @@
         });
 
         document.addEventListener('click', function () {
-            closeAllFilterMenus();
+            closeAllColumnMenus();
         });
 
         document.querySelectorAll('.dms-col-filter-menu').forEach(function (menu) {
