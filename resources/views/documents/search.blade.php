@@ -2,6 +2,8 @@
 
 @section('content')
 
+<div class="dms-search-layout">
+<div class="dms-search-chrome">
 <div class="dms-page-header">
     <div>
         <p class="dms-page-kicker">Library</p>
@@ -22,14 +24,68 @@
 @endif
 
 <style>
+    .dms-search-layout {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+    }
+
+    .dms-search-chrome {
+        flex: 0 0 auto;
+    }
+
+    .dms-search-chrome .dms-page-header {
+        margin-bottom: 12px;
+        padding-bottom: 10px;
+    }
+
+    .dms-search-chrome .search-form {
+        margin-bottom: 8px;
+    }
+
+    .dms-search-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .dms-search-results-panel {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .dms-search-results-panel > section {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .dms-search-count {
+        flex: 0 0 auto;
+        font-size: 0.82rem;
+        color: #64748b;
+    }
+
     .dms-grid-wrap.dms-search-results {
-        max-height: min(72vh, calc(100vh - 240px));
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
         overflow: auto;
         overscroll-behavior: contain;
     }
 
     .dms-grid-table.dms-search-grid {
-        min-width: 2100px;
+        min-width: 1900px;
+        width: 100%;
         table-layout: fixed;
         border-collapse: separate;
         border-spacing: 0;
@@ -959,8 +1015,16 @@
         </script>
     @endif
 @endif
+</div>{{-- /.dms-search-chrome --}}
 
 @if(isset($documents) && $documents !== null)
+<div class="dms-search-body">
+    <div class="dms-search-count">
+        Showing {{ $documents->count() }} document{{ $documents->count() === 1 ? '' : 's' }}
+        @if(!empty($documentsLimited))
+            <span>(first 1000 — refine filters to narrow further)</span>
+        @endif
+    </div>
     @if(!empty($fromSidebar) && request('project_id') && (request('document_type') || request('main_folder')))
         @php
             $folderTree = \App\Services\DocumentFilenameParser::sidebarFolderTree();
@@ -980,8 +1044,8 @@
                 : ('Category: '.$mainFolder.' (all subfolders)');
         @endphp
 
-        <div>
-            <form method="GET" action="{{ route('documents.search') }}" class="card" style="margin-top: 0; margin-bottom: 12px; max-width: 720px;">
+        <div class="dms-search-results-panel">
+            <form method="GET" action="{{ route('documents.search') }}" class="card" style="margin-top: 0; margin-bottom: 0; max-width: none;">
                 <input type="hidden" name="from_sidebar" value="1">
                 <input type="hidden" name="main_folder" value="{{ $mainFolder }}">
                 @if($activeType)
@@ -1171,7 +1235,6 @@
                         </tbody>
                     </table>
                 </div>
-                {{ $documents->links() }}
             </section>
         </div>
         <script>
@@ -1220,6 +1283,7 @@
             });
         </script>
     @else
+        <div class="dms-search-results-panel">
         @include('documents.partials.bulk-toolbar')
         <div class="card dms-grid-wrap dms-search-results" style="margin-top: 0;">
             <table class="dms-grid-table dms-search-grid min-w-xl">
@@ -1360,10 +1424,12 @@
                 </tbody>
             </table>
         </div>
-        {{ $documents->links() }}
+        </div>{{-- /.dms-search-results-panel --}}
     @endif
     @include('documents.partials.bulk-actions')
+</div>{{-- /.dms-search-body --}}
 @endif
+</div>{{-- /.dms-search-layout --}}
 
 @php
     $shareErrorDocId = null;

@@ -692,6 +692,7 @@ class DocumentController extends Controller
         }
 
         $documents = null;
+        $documentsLimited = false;
         if (!$needsProjectSelection && $hasSearchFilters) {
             if ($entityId && ! $this->access->canAccessEntity($user, $entityId)) {
                 abort(403, 'You do not have access to this entity.');
@@ -840,7 +841,8 @@ class DocumentController extends Controller
                 $query->orderByDesc('documents.updated_at')->orderByDesc('documents.id');
             }
 
-            // Listing does not need full OCR payloads (can be huge and blow Cloud memory).
+            // Continuous list (no pagination). Cap protects Cloud memory on huge folders.
+            $searchListLimit = 1000;
             $documents = $query
                 ->select([
                     'documents.id',
@@ -864,9 +866,13 @@ class DocumentController extends Controller
                     'documents.updated_at',
                     'documents.deleted_at',
                 ])
-                ->paginate(10)
-                ->withQueryString();
-            $collection = $documents->getCollection();
+                ->limit($searchListLimit + 1)
+                ->get();
+            $documentsLimited = $documents->count() > $searchListLimit;
+            if ($documentsLimited) {
+                $documents = $documents->take($searchListLimit)->values();
+            }
+            $collection = $documents;
             $familyCounts = DocumentFileVersioning::familyCountsForDocuments($collection);
             $missingModifierIds = $collection
                 ->filter(fn (Document $document) => $document->modified_by_user_id === null)
@@ -984,7 +990,7 @@ class DocumentController extends Controller
         $bulkProjects = $bulkProjects->get(['id', 'entity_id', 'project_number', 'project_name']);
 
         return view('documents.search', compact(
-            'documents', 'keyword', 'projects', 'entities',
+            'documents', 'documentsLimited', 'keyword', 'projects', 'entities',
             'disciplines', 'documentTypes', 'totalDocuments', 'documentsWithoutOcr',
             'fromSidebar', 'needsProjectSelection', 'currentEntityId', 'entityId',
             'bulkEntities', 'bulkProjects', 'needsReviewCount', 'needsReviewOnly',

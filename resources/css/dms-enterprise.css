@@ -63,6 +63,12 @@
     padding: 28px 32px 36px;
 }
 
+body.dms-search-shell .main-content .container {
+    max-width: none;
+    width: 100%;
+    padding: 14px 16px 12px;
+}
+
 .main-content .card {
     border-radius: var(--dms-radius);
     border-color: #e8eef5;

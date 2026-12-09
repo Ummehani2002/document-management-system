@@ -703,6 +703,53 @@
             max-width: min(100%, 1800px);
         }
 
+        /* Search: full-width panel, frozen folder menu, only results scroll */
+        body.dms-search-shell {
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        body.dms-search-shell .layout-row {
+            height: calc(100vh - var(--header-top-h) - var(--header-nav-h));
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        body.dms-search-shell .sidebar {
+            height: 100%;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        body.dms-search-shell .main-content {
+            height: 100%;
+            min-height: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            padding: 0 12px 12px;
+        }
+
+        body.dms-search-shell .main-content .container {
+            max-width: none !important;
+            width: 100%;
+            margin: 10px 0 0;
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding: 14px 16px 12px;
+            box-sizing: border-box;
+        }
+
+        body.dms-search-shell .folder-blocks-main:not([hidden]) {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto;
+            margin: 10px 0 0;
+        }
+
         .dms-sidebar-toggle {
             display: none;
             flex-direction: column;
@@ -972,7 +1019,7 @@
         }
     </style>
 </head>
-<body>
+<body class="{{ request()->routeIs('documents.search') ? 'dms-search-shell' : '' }}">
 
 @php
     $authUser = auth()->user();
