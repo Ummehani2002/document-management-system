@@ -686,8 +686,62 @@
             min-height: calc(100vh - var(--header-top-h) - var(--header-nav-h));
         }
 
-        .layout-row.no-sidebar .main-content {
+        .layout-row.no-sidebar .main-content,
+        .layout-row.is-sidebar-collapsed .main-content {
             width: 100%;
+        }
+
+        .layout-row.is-sidebar-collapsed .sidebar {
+            display: none;
+        }
+
+        .layout-row.is-sidebar-collapsed .main-content {
+            padding-left: 32px;
+        }
+
+        .layout-row.is-sidebar-collapsed .main-content .container {
+            max-width: min(100%, 1800px);
+        }
+
+        .dms-sidebar-toggle {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+            width: 40px;
+            height: 40px;
+            margin: 0;
+            padding: 0;
+            flex-shrink: 0;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            cursor: pointer;
+            box-sizing: border-box;
+        }
+
+        .dms-sidebar-toggle:hover {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: rgba(255, 255, 255, 0.35);
+        }
+
+        .dms-sidebar-toggle.is-visible {
+            display: inline-flex;
+        }
+
+        .dms-sidebar-toggle span {
+            display: block;
+            width: 18px;
+            height: 2px;
+            border-radius: 1px;
+            background: currentColor;
+        }
+
+        .dms-sidebar-toggle[aria-expanded="true"] {
+            background: rgba(59, 130, 246, 0.28);
+            border-color: rgba(147, 197, 253, 0.55);
         }
 
         .sidebar {
@@ -944,6 +998,21 @@
 <header class="dms-header">
     <div class="dms-topbar">
         <div class="dms-brand">
+            @if(!empty($currentEntity))
+                <button
+                    type="button"
+                    class="dms-sidebar-toggle is-visible"
+                    id="dmsSidebarToggle"
+                    aria-label="Show folders sidebar"
+                    aria-expanded="false"
+                    aria-controls="dmsFolderSidebar"
+                    title="Folders"
+                >
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            @endif
             <img
                 class="dms-brand-logo"
                 src="{{ asset('images/tanseeq.png') }}?v=3"
@@ -1033,12 +1102,12 @@
     </nav>
 </header>
 
-<div class="layout-row{{ empty($currentEntity) ? ' no-sidebar' : '' }}">
+<div class="layout-row{{ empty($currentEntity) ? ' no-sidebar' : ' is-sidebar-collapsed' }}" id="dmsLayoutRow">
     @php
         $sidebarFolders = [];
     @endphp
     @if(!empty($currentEntity))
-        <aside class="sidebar">
+        <aside class="sidebar" id="dmsFolderSidebar" aria-hidden="true">
             @php
                 $accessService = app(\App\Services\DocumentAccessService::class);
                 $sidebarTree = $accessService->accessibleSidebarFolderTree(
@@ -1090,6 +1159,30 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        var layoutRow = document.getElementById('dmsLayoutRow');
+        var sidebarToggle = document.getElementById('dmsSidebarToggle');
+        var folderSidebar = document.getElementById('dmsFolderSidebar');
+        if (layoutRow && sidebarToggle && folderSidebar) {
+            var storageKey = 'dms-sidebar-open';
+            function setSidebarOpen(open) {
+                layoutRow.classList.toggle('is-sidebar-collapsed', !open);
+                sidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                sidebarToggle.setAttribute('aria-label', open ? 'Hide folders sidebar' : 'Show folders sidebar');
+                folderSidebar.setAttribute('aria-hidden', open ? 'false' : 'true');
+                try {
+                    localStorage.setItem(storageKey, open ? '1' : '0');
+                } catch (e) {}
+            }
+            var remembered = null;
+            try {
+                remembered = localStorage.getItem(storageKey);
+            } catch (e) {}
+            setSidebarOpen(remembered === '1');
+            sidebarToggle.addEventListener('click', function () {
+                setSidebarOpen(layoutRow.classList.contains('is-sidebar-collapsed'));
+            });
+        }
+
         var folderData = @json($sidebarFolders ?? []);
         var toggles = document.querySelectorAll('.sidebar [data-folder-toggle]');
         var folderBlocksMain = document.getElementById('folderBlocksMain');
