@@ -2188,7 +2188,7 @@
         if (!viewUrl || !ocrUrl) {
             return;
         }
-        var triedKey = 'dms-ocr-tried:v7:' + docId;
+        var triedKey = 'dms-ocr-tried:v8:' + docId;
         try {
             if (sessionStorage.getItem(triedKey) === '1') {
                 cell.removeAttribute('data-needs-ocr');

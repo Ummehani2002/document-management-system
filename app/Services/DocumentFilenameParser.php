@@ -2087,6 +2087,15 @@ class DocumentFilenameParser
             return $fromEiSubject;
         }
 
+        // MATERIAL SUBMITTAL / MATERIAL APPROVAL: Subject = material name, never Contract Title.
+        $isMaterialForm = self::pageLooksLikeMaterialSubmittalOrApproval($normalized);
+        if ($isMaterialForm) {
+            $fromMaterialName = self::extractMaterialNameForSubmittal($normalized);
+            if ($fromMaterialName !== '') {
+                return $fromMaterialName;
+            }
+        }
+
         // MATERIAL APPROVAL: Material: field is Subject (e.g. Steel Reinforcement).
         $fromMatApproval = self::extractMaterialApprovalMaterialField($normalized);
         if ($fromMatApproval !== '') {
@@ -2152,9 +2161,19 @@ class DocumentFilenameParser
             return $fromDescriptionColumn;
         }
 
-        $fromContractTitle = self::extractContractTitleField($normalized);
-        if ($fromContractTitle !== '') {
-            return $fromContractTitle;
+        // No Subject / Title / Description → Material: field (e.g. Steel Reinforcement).
+        // Prefer material name over Contract Title on every document type.
+        $fromMaterial = self::extractMaterialField($normalized);
+        if ($fromMaterial !== '') {
+            return $fromMaterial;
+        }
+
+        // Material Submittal / Approval: never use Contract Title / Project as Subject.
+        if (! $isMaterialForm) {
+            $fromContractTitle = self::extractContractTitleField($normalized);
+            if ($fromContractTitle !== '') {
+                return $fromContractTitle;
+            }
         }
 
         // All document types: Subject = Description / Title field on the form.
@@ -2181,10 +2200,12 @@ class DocumentFilenameParser
             'TITLE\s+OF\s+METHOD\s+STATEMENT',
             'DESCRIPTION\s+OF\s+ACTIVITY',
             'ACTIVITY\s+DESCRIPTION',
-            'CONTRACT\s+TITLE',
             'SUBJECT\s*[:\-]',
             'TITLE\s*[:\-]',
         ];
+        if (! $isMaterialForm) {
+            array_splice($labels, -2, 0, ['CONTRACT\s+TITLE']);
+        }
         $stop = 'Document\s+Type\s*[:\-]?|Area\s+of\s+Use\s*[:\-]?|Specification(?:\s+Clause)?\s+Ref|Drawing\s+(?:No|Number|Ref(?:erence)?(?:\s*No)?)|Local\s+Supplier'
             .'|Received(?:\s+by)?|Enclosures?|Contractor(?:\'s)?\s+(?:Certification|Remarks)|B\.?O\.?Q\.?\s+Item'
             .'|Section\s+[A-Z0-9]|Submittal\s+Details|DWG\s*Ref|Item\s+Ref(?:\.?\s*No)?'
@@ -2210,12 +2231,6 @@ class DocumentFilenameParser
             if ($candidate !== '' && ! self::isJunkSubject($candidate)) {
                 return $candidate;
             }
-        }
-
-        // No Subject / Title / Description → Material: field (e.g. Steel Reinforcement).
-        $fromMaterial = self::extractMaterialField($normalized);
-        if ($fromMaterial !== '') {
-            return $fromMaterial;
         }
 
         return '';
@@ -2255,6 +2270,95 @@ class DocumentFilenameParser
         }
 
         return self::extractMaterialField($normalized);
+    }
+
+    /**
+     * Material Submittal / Material Approval cover pages (banner or Type of Submittal MAT).
+     */
+    protected static function pageLooksLikeMaterialSubmittalOrApproval(string $normalized): bool
+    {
+        return (bool) preg_match(
+            '/MATERIAL\s+(?:SUBMITTAL|APPROVAL)|TYPE\s+OF\s+SUBMITTAL\s*[:\-]?\s*MAT\b|(?:^|\n)\s*MAT\s*\/\s*MAS\b/i',
+            $normalized
+        );
+    }
+
+    /**
+     * Material Submittal Subject = material name (Description / Material Title / Material:).
+     * Never Contract Title or Project chrome.
+     */
+    protected static function extractMaterialNameForSubmittal(string $normalized): string
+    {
+        $fromMaterial = self::extractMaterialField($normalized);
+        if ($fromMaterial !== '') {
+            return $fromMaterial;
+        }
+
+        $fromMaterialTitle = self::extractMaterialTitleField($normalized);
+        if ($fromMaterialTitle !== '') {
+            return $fromMaterialTitle;
+        }
+
+        $fromDescriptionOfMaterial = self::extractDescriptionOfMaterialField($normalized);
+        if ($fromDescriptionOfMaterial !== '') {
+            return $fromDescriptionOfMaterial;
+        }
+
+        $fromDescriptionColumn = self::extractTableDescriptionColumn($normalized);
+        if ($fromDescriptionColumn !== '' && ! self::looksLikeContractTitleSubject($fromDescriptionColumn)) {
+            return $fromDescriptionColumn;
+        }
+
+        // Labeled Material Description: …
+        if (preg_match(
+            '~(?:^|\n)\s*MATERIAL\s*DESCRIPTION\s*[:\-]?\s*(.{3,400}?)(?=(?:\n|\s+)(?:Specification|Drawing\s+Ref|Manufacturer|Document\s+Type|Contract\s+Title|Ref(?:erence)?\.?\s*No)|$)~is',
+            $normalized,
+            $m
+        )) {
+            $candidate = self::cleanOcrSubject(trim(preg_replace('/\s+/', ' ', (string) $m[1]) ?? ''));
+            if ($candidate !== ''
+                && ! self::isJunkSubject($candidate)
+                && ! self::looksLikeContractTitleSubject($candidate)) {
+                return $candidate;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Contract Title / project works lines mistaken for Document Subject.
+     * Example: MLI20261082 — PSE20251024- JOURI HILLS- SUPPLY & INSTALLATION OF ALUMINIUM FENCE WITH GATE
+     */
+    public static function looksLikeContractTitleSubject(string $value): bool
+    {
+        $value = trim(preg_replace('/\s+/u', ' ', $value) ?? $value);
+        if ($value === '') {
+            return false;
+        }
+        if (preg_match('/^(?:Material\s+Submittal\s+for|Material\s+Inspection(?:\s+Request)?\s+for)\b/i', $value)) {
+            return false;
+        }
+        if (self::looksLikeProjectHeaderSubject($value)) {
+            return true;
+        }
+        // Job/project codes + project name + supply/install works wording.
+        if (preg_match('/\bSUPPLY\s*(?:&|AND)\s*INSTALLATION\b/i', $value)
+            && preg_match('/\b(?:JOURI\s+HILLS|EDEN\s+HILLS|DUBAI\s+HILLS|WASL\s+GATE|GOLF\s+ESTATES|VILLAS?\s+DEVELOPMENT)\b/i', $value)) {
+            return true;
+        }
+        // Leading register/job codes then em-dash / hyphen project title.
+        if (preg_match('/^[A-Z]{2,}\d{5,}\s*[—–\-]/u', $value)
+            && preg_match('/\b(?:HILLS|ESTATE|DEVELOPMENT|VILLAS|PUBLIC\s+REALM|LANDSCAPING\s+WORKS)\b/i', $value)
+            && ! preg_match('/\b(?:Material\s+Submittal\s+for|Pouring|Clarification)\b/i', $value)) {
+            return true;
+        }
+        if (preg_match('/\bPublic\s+Realm|\bDubai\s+Hills\s+Estate|\bLandscaping\s+Works\b/i', $value)
+            && ! preg_match('/Material\s+Submittal\s+for\b/i', $value)) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -3112,6 +3216,10 @@ class DocumentFilenameParser
             return true;
         }
         if (str_ends_with(rtrim($value), '&')) {
+            return true;
+        }
+        // Contract Title / project works line is never Document Subject.
+        if (self::looksLikeContractTitleSubject($value)) {
             return true;
         }
         // NCR header Project line is not Title / Subject.

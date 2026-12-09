@@ -301,6 +301,38 @@ test('material description from the file is used as subject', function () {
     expect($meta['subject'])->toBe('Cast-in-situ concrete for hardscape areas');
 });
 
+test('material submittal subject is material name not contract title', function () {
+    $filename = 'PSE20241019-PRS-MAT-HLS-0001- B (2).pdf';
+    $ocr = "MATERIAL APPROVAL\nReference No.: PSE20241019-PRS-MAT-HLS-0001\n"
+        ."Contract Title: MLI20261082 — PSE20251024- JOURI HILLS- SUPPLY & INSTALLATION OF ALUMINIUM FENCE WITH GATE\n"
+        ."Material: Steel Reinforcement\nManufacturer: Example Steel LLC";
+
+    $meta = DocumentFilenameParser::extractReferenceAndSubject($ocr, $filename);
+
+    expect($meta['reference_no'])->toBe('PSE20241019-PRS-MAT-HLS-0001');
+    expect($meta['subject'])->toBe('Steel Reinforcement');
+    expect(DocumentFilenameParser::looksLikeContractTitleSubject(
+        'MLI20261082 — PSE20251024- JOURI HILLS- SUPPLY & INSTALLATION OF ALUMINIUM FENCE WITH GATE'
+    ))->toBeTrue();
+    expect(DocumentFilenameParser::isUnusableSubject(
+        'MLI20261082 — PSE20251024- JOURI HILLS- SUPPLY & INSTALLATION OF ALUMINIUM FENCE WITH GATE'
+    ))->toBeTrue();
+});
+
+test('material submittal form ignores contract title when material description exists', function () {
+    $filename = 'JH-LSC-MAT-HLS-PSC-PAR-0200_01_B.pdf';
+    $ocr = "MATERIAL SUBMITTAL\nRef. No: JH-LSC-MAT-HLS-PSC-PAR-0200\n"
+        ."Contract Title: MLI20261082 — PSE20251024- JOURI HILLS- SUPPLY & INSTALLATION OF ALUMINIUM FENCE WITH GATE\n"
+        ."Description\nMaterial Submittal for Aluminium Fence Posts and Gate Hardware\n"
+        ."Manufacturer / Supplier\nExample Fencing LLC";
+
+    $meta = DocumentFilenameParser::extractReferenceAndSubject($ocr, $filename);
+
+    expect($meta['reference_no'])->toBe('JH-LSC-MAT-HLS-PSC-PAR-0200');
+    expect($meta['subject'])->toStartWith('Material Submittal for Aluminium Fence');
+    expect($meta['subject'])->not->toContain('JOURI HILLS');
+});
+
 test('material submittal form keeps filename reference and uses material description as subject', function () {
     $filename = 'TVD-86774-WIM-PARPAR-MS-CVL-005-R01.pdf';
     $ocr = "MATERIAL SUBMITTALL\nSubmittal Nr: TVD-86774-WIM-PARPAR-MS-CVL-005-R01\n"

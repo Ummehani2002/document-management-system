@@ -165,6 +165,22 @@ test('displayFor replaces truncated morning OCR codes with the filename register
         'ocr_text' => "MATERIAL SUBMITTAL\nMaterial Title: Material Submittal for uPVC Pipes & Fittings\nRef No: TVD-8674-WIM-PAR-MS-ME\nCatalogue Ref: 22-6527-INS-NH08-LA-SPN-00001 (",
     ]);
 
+    $matApproval = Document::create([
+        'entity_id' => $entity->id,
+        'project_id' => $project->id,
+        'discipline' => 'Hard Landscape',
+        'document_type' => 'Material Submittal',
+        'file_name' => 'PSE20241019-PRS-MAT-HLS-0001- B (2).pdf',
+        'file_path' => 'docs/mat-approval.pdf',
+        'reference_no' => 'PSE20241019-PRS-MAT-HLS-0001',
+        'subject' => 'MLI20261082 — PSE20251024- JOURI HILLS- SUPPLY & INSTALLATION OF ALUMINIUM FENCE WITH GATE',
+        'meta_source' => 'ai',
+        'needs_review' => true,
+        'ocr_text' => "MATERIAL APPROVAL\nReference No.: PSE20241019-PRS-MAT-HLS-0001\n"
+            ."Contract Title: MLI20261082 — PSE20251024- JOURI HILLS- SUPPLY & INSTALLATION OF ALUMINIUM FENCE WITH GATE\n"
+            ."Material: Steel Reinforcement\nManufacturer: Example Steel LLC",
+    ]);
+
     $graphic = Document::create([
         'entity_id' => $entity->id,
         'project_id' => $project->id,
@@ -185,6 +201,11 @@ test('displayFor replaces truncated morning OCR codes with the filename register
     $upvcMeta = DocumentMetaService::displayFor($upvc->fresh());
     expect($upvcMeta['reference_no'])->toBe('TVD-8674-WIM-PAR-MS-MEP-001');
     expect($upvcMeta['subject'])->toBe('Material Submittal for uPVC Pipes & Fittings');
+
+    $matMeta = DocumentMetaService::displayFor($matApproval->fresh());
+    expect($matMeta['reference_no'])->toBe('PSE20241019-PRS-MAT-HLS-0001');
+    expect($matMeta['subject'])->toBe('Steel Reinforcement');
+    expect($matApproval->fresh()->subject)->toBe('Steel Reinforcement');
 
     $graphicMeta = DocumentMetaService::displayFor($graphic->fresh());
     expect($graphicMeta['reference_no'])->toBe('3501B-MAR-L-026');

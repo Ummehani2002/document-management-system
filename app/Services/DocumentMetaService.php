@@ -270,7 +270,8 @@ class DocumentMetaService
         }
 
         $subjectNeedsRepair = $storedSubject === null
-            || DocumentFilenameParser::isUnusableSubject($storedSubject);
+            || DocumentFilenameParser::isUnusableSubject($storedSubject)
+            || DocumentFilenameParser::looksLikeContractTitleSubject($storedSubject);
         $fileName = (string) $document->file_name;
         $mailWorkflowRef = $storedRef !== null && (bool) preg_match('/-WTRAN-|-EMPI-/i', $storedRef);
         $contractRefMistaken = $storedRef !== null && DocumentFilenameParser::looksLikeContractReference($storedRef);
@@ -330,11 +331,33 @@ class DocumentMetaService
             // Do not replace a good filename Title/Subject with Project-header junk from page text.
             if ($pageSubject !== null
                 && ! DocumentFilenameParser::isUnusableSubject($pageSubject)
+                && ! DocumentFilenameParser::looksLikeContractTitleSubject($pageSubject)
                 && $pageSubject !== $storedSubject
-                && ($storedSubject === null || DocumentFilenameParser::isUnusableSubject($storedSubject))) {
+                && ($storedSubject === null
+                    || DocumentFilenameParser::isUnusableSubject($storedSubject)
+                    || DocumentFilenameParser::looksLikeContractTitleSubject($storedSubject))) {
                 $document->subject = mb_substr($pageSubject, 0, 1000);
                 $storedSubject = $pageSubject;
                 $dirty = true;
+                $subjectNeedsRepair = false;
+            }
+        }
+
+        // Material Submittal / Approval: replace Contract Title Subject with Material: name.
+        if ($subjectNeedsRepair || ($storedSubject !== null && DocumentFilenameParser::looksLikeContractTitleSubject($storedSubject))) {
+            $fromMaterial = self::normalizeStored(
+                DocumentFilenameParser::subjectFromMaterialField((string) ($document->ocr_text ?? ''))
+            );
+            if ($fromMaterial !== null && ! DocumentFilenameParser::isUnusableSubject($fromMaterial)) {
+                $document->subject = mb_substr($fromMaterial, 0, 1000);
+                $storedSubject = $fromMaterial;
+                $dirty = true;
+                $subjectNeedsRepair = false;
+            } elseif ($storedSubject !== null && DocumentFilenameParser::looksLikeContractTitleSubject($storedSubject)) {
+                $document->subject = null;
+                $storedSubject = null;
+                $dirty = true;
+                $subjectNeedsRepair = true;
             }
         }
 
@@ -453,7 +476,10 @@ class DocumentMetaService
             );
         }
         $preferredSubject = self::normalizeStored((string) ($preferred['subject'] ?? ''));
-        if ($preferredSubject !== null && DocumentFilenameParser::isUnusableSubject($preferredSubject)) {
+        if ($preferredSubject !== null && (
+            DocumentFilenameParser::isUnusableSubject($preferredSubject)
+            || DocumentFilenameParser::looksLikeContractTitleSubject($preferredSubject)
+        )) {
             $preferredSubject = null;
         }
         $subject = $this->pickValue(
@@ -461,10 +487,15 @@ class DocumentMetaService
             $parsed['subject'] ?? null,
             $document->subject
         );
-        if ($subject === '—' || $subject === '' || DocumentFilenameParser::isUnusableSubject($subject)) {
+        if ($subject === '—'
+            || $subject === ''
+            || DocumentFilenameParser::isUnusableSubject($subject)
+            || DocumentFilenameParser::looksLikeContractTitleSubject((string) $subject)) {
             $fromMaterial = DocumentFilenameParser::subjectFromMaterialField((string) $text);
             if ($fromMaterial !== '') {
                 $subject = $fromMaterial;
+            } elseif (DocumentFilenameParser::looksLikeContractTitleSubject((string) $subject)) {
+                $subject = '—';
             }
         }
 

@@ -306,13 +306,13 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - description = Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works (NOT Project / Client).
 - title = Title / Subject, Title & Description, Title / Description, Subject line, or Shop Drawing(s) Number & Title value.
 - contract_title = Contract Title value only (NOT Contract No).
-- subject = DMS Subject. Prefer title (Title / Subject / Number & Title), then description, then material (Material: field), then contract_title.
+- subject = DMS Subject. Prefer title (Title / Subject / Number & Title), then description, then material (Material: field). Do NOT use contract_title as subject for Material Submittal / Material Approval.
 - If Subject / Title / Description are all empty, subject MUST be the Material: field when present (example: Steel Reinforcement).
 - Shop Drawing Submittal: title AND subject MUST be the value of "Shop Drawing(s) Number & Title" (example: "Shop Drawings for Hardscape Shade Structure Layouts"). NEVER use a table TITLE cell like "Shade Structure Layout Sheet 01". NEVER use DRAWING NO as subject.
 - Standalone shop drawing title block: title AND subject MUST be DRAWING TITLE (join wrapped lines; example: "EXISTING GROUND LEVEL LAYOUT SHEET 01"). NEVER use PROJECT name (example: "Eden Hills Luxury Villas Development"), client, consultant, or computer file name as subject.
-- MATERIAL APPROVAL forms: reference_no MUST be Reference No. (example: PSE20241019-PRS-MAT-HLS-0001). NEVER APPROVAL Reference (J384-ECC-MAR-STR-00). subject MUST be Material: (Steel Reinforcement) when Title/Subject/Description are absent. NEVER "MATERIAL APPROVAL", NEVER the PROJECT line (WASL GATE…), NEVER Manufacturer.
+- MATERIAL APPROVAL forms: reference_no MUST be Reference No. (example: PSE20241019-PRS-MAT-HLS-0001). NEVER APPROVAL Reference (J384-ECC-MAR-STR-00). subject MUST be the material name from Material: (example: Steel Reinforcement). NEVER "MATERIAL APPROVAL", NEVER Contract Title / PROJECT line (WASL GATE… / JOURI HILLS SUPPLY & INSTALLATION…), NEVER Manufacturer.
 - For NCR / NON-CONFORMANCE REPORT: title AND subject MUST be the Title / Subject cell (example: "Pouring substandard/rejected concrete for precast stormwater/drainage gullies"). NEVER use Project, Client, Consultant, or Contractor as subject.
-- For MATERIAL SUBMITTAL: description MUST be the Description column material text. Stop before Manu/Supplier. Do NOT use Contract Title / Project as subject when Description exists. Do NOT prefix reference_no with SERIES.
+- For MATERIAL SUBMITTAL: subject MUST be the material name — Description column / Material Title / Material Description / Material: (examples: "Material Submittal for 16 MM Compression fittings 600 series", "Steel Reinforcement", "uPVC Pipes & Fittings"). NEVER Contract Title, NEVER project codes + JOURI HILLS / SUPPLY & INSTALLATION lines (example: "MLI20261082 — PSE20251024- JOURI HILLS- SUPPLY & INSTALLATION OF ALUMINIUM FENCE WITH GATE"). Stop Description before Manu/Supplier. Do NOT prefix reference_no with SERIES.
 - NEVER put Project / Client / Consultant / Contractor values into title, description, or subject.
 - NEVER put footer labels in subject (Raised By, Action Required, For Approval).
 - NEVER put the form/folder name alone in subject (Material Submittal, NCR, RFI, Employer Instruction (EI) Form, …).
@@ -584,6 +584,7 @@ PROMPT;
 
     /**
      * Prefer Title / Description / Subject; if those are empty, use Material: field.
+     * Material Submittal / Approval: material name wins; Contract Title never wins.
      */
     protected function pickSubject(
         string $subject,
@@ -592,19 +593,41 @@ PROMPT;
         string $contractTitle,
         string $material = ''
     ): string {
-        // Title / Subject first (NCR/RFI), then Description, then Material:, then Contract Title.
-        $candidates = [$title, $description, $subject];
+        $material = $this->normalizeSubject($material);
+        $usableMaterial = $material !== ''
+            && ! DocumentFilenameParser::isUnusableSubject($material)
+            && ! $this->looksLikeProjectOrPartyField($material)
+            && ! DocumentFilenameParser::looksLikeContractTitleSubject($material)
+            && ! preg_match('/^(?:APPROVAL|MATERIAL\s+APPROVAL)$/i', $material);
 
         // Strong win: material/works description phrasing from the Description column.
-        foreach ([$description, $title, $subject] as $candidate) {
+        foreach ([$description, $title, $subject, $material] as $candidate) {
             $candidate = $this->normalizeSubject($candidate);
             if ($candidate !== '' && $this->looksLikeMaterialOrWorksDescription($candidate)
                 && ! DocumentFilenameParser::isUnusableSubject($candidate)
                 && ! $this->looksLikeProjectOrPartyField($candidate)
-                && ! $this->looksLikeContractTitleFragment($candidate)) {
+                && ! $this->looksLikeContractTitleFragment($candidate)
+                && ! DocumentFilenameParser::looksLikeContractTitleSubject($candidate)) {
                 return $candidate;
             }
         }
+
+        $isBadSubjectCandidate = static function (string $candidate): bool {
+            return $candidate === ''
+                || DocumentFilenameParser::isUnusableSubject($candidate)
+                || DocumentFilenameParser::looksLikeContractTitleSubject($candidate);
+        };
+
+        // When Title/Description are empty or Contract Title chrome, use Material: name.
+        if ($usableMaterial
+            && $isBadSubjectCandidate($this->normalizeSubject($title))
+            && $isBadSubjectCandidate($this->normalizeSubject($description))
+            && $isBadSubjectCandidate($this->normalizeSubject($subject))) {
+            return $material;
+        }
+
+        // Title / Subject first (NCR/RFI), then Description — never Contract Title chrome.
+        $candidates = [$title, $description, $subject];
 
         foreach ($candidates as $candidate) {
             $candidate = $this->normalizeSubject($candidate);
@@ -621,7 +644,9 @@ PROMPT;
                 && ! preg_match('/\b(?:LAYOUT|SHEET|GROUND\s+LEVEL|SHADE|STRUCTURE|EXISTING)\b/i', $candidate)) {
                 continue;
             }
-            if ($this->looksLikeContractTitleFragment($candidate) || $this->looksLikeProjectOrPartyField($candidate)) {
+            if ($this->looksLikeContractTitleFragment($candidate)
+                || $this->looksLikeProjectOrPartyField($candidate)
+                || DocumentFilenameParser::looksLikeContractTitleSubject($candidate)) {
                 continue;
             }
             if (DocumentFilenameParser::isUnusableSubject($candidate)) {
@@ -631,20 +656,18 @@ PROMPT;
             return $candidate;
         }
 
-        // No Subject / Title / Description → Material: (e.g. Steel Reinforcement).
-        $material = $this->normalizeSubject($material);
-        if ($material !== ''
-            && ! DocumentFilenameParser::isUnusableSubject($material)
-            && ! $this->looksLikeProjectOrPartyField($material)
-            && ! preg_match('/^(?:APPROVAL|MATERIAL\s+APPROVAL)$/i', $material)) {
+        if ($usableMaterial) {
             return $material;
         }
 
+        // Contract Title only as last resort for non-material forms (and never project chrome).
         $contractTitle = $this->normalizeSubject($contractTitle);
         if ($contractTitle !== ''
             && ! preg_match('/^(?:raised\s+by|contractor)/i', $contractTitle)
             && ! $this->looksLikeContractTitleFragment($contractTitle)
-            && ! $this->looksLikeProjectOrPartyField($contractTitle)) {
+            && ! $this->looksLikeProjectOrPartyField($contractTitle)
+            && ! DocumentFilenameParser::looksLikeContractTitleSubject($contractTitle)
+            && ! DocumentFilenameParser::isUnusableSubject($contractTitle)) {
             return $contractTitle;
         }
 
@@ -722,6 +745,9 @@ PROMPT;
             return false;
         }
         if (preg_match('/^PA\d+\b/i', $value)) {
+            return true;
+        }
+        if (DocumentFilenameParser::looksLikeContractTitleSubject($value)) {
             return true;
         }
         if (preg_match('/Public\s+Realm|Dubai\s+Hills\s+Estate|Landscaping\s+Works/i', $value)

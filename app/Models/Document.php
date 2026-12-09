@@ -118,6 +118,10 @@ class Document extends Model
             if (\App\Services\DocumentFilenameParser::isUnusableSubject($subject)) {
                 return false;
             }
+            // Contract Title / project works line must not lock Material Submittal Subject.
+            if (\App\Services\DocumentFilenameParser::looksLikeContractTitleSubject($subject)) {
+                return false;
+            }
             // Mail WTRAN/EMPI must never lock — replace with attachment Document No.
             if (preg_match('/-WTRAN-|-EMPI-/i', $reference)) {
                 return false;
