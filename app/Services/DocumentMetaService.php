@@ -42,11 +42,11 @@ class DocumentMetaService
 
         $revision = self::rememberRevision($document, $storedRef);
 
-        // Blank Reference and/or Subject: seed from filename (e.g. PSE…-MAT-HLS-0001- B (2).pdf).
+        // Blank Reference and/or Subject: seed from filename / Material: in stored OCR.
         if (($storedRef === null || $storedSubject === null) && ! $document->metaIsManuallyReviewed()) {
             try {
                 $fromName = DocumentFilenameParser::extractReferenceAndSubject(
-                    null,
+                    $document->ocr_text,
                     (string) $document->file_name
                 );
                 $dirtySeed = false;
@@ -62,6 +62,11 @@ class DocumentMetaService
                 }
                 if ($storedSubject === null) {
                     $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));
+                    if ($nameSubject === null || DocumentFilenameParser::isUnusableSubject($nameSubject)) {
+                        $nameSubject = self::normalizeStored(
+                            DocumentFilenameParser::subjectFromMaterialField((string) ($document->ocr_text ?? ''))
+                        );
+                    }
                     if ($nameSubject !== null && ! DocumentFilenameParser::isUnusableSubject($nameSubject)) {
                         $document->subject = mb_substr($nameSubject, 0, 1000);
                         $storedSubject = $nameSubject;
@@ -447,11 +452,21 @@ class DocumentMetaService
                 $document->reference_no
             );
         }
+        $preferredSubject = self::normalizeStored((string) ($preferred['subject'] ?? ''));
+        if ($preferredSubject !== null && DocumentFilenameParser::isUnusableSubject($preferredSubject)) {
+            $preferredSubject = null;
+        }
         $subject = $this->pickValue(
-            $preferred['subject'] ?? null,
+            $preferredSubject,
             $parsed['subject'] ?? null,
             $document->subject
         );
+        if ($subject === '—' || $subject === '' || DocumentFilenameParser::isUnusableSubject($subject)) {
+            $fromMaterial = DocumentFilenameParser::subjectFromMaterialField((string) $text);
+            if ($fromMaterial !== '') {
+                $subject = $fromMaterial;
+            }
+        }
 
         if (preg_match('/^(.*)-\((\d{2})\)$/', $reference, $m) && $m[1] !== '') {
             $reference = $m[1];

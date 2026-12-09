@@ -121,22 +121,28 @@ class ProcessOCR implements ShouldQueue
                     $aiSubject = trim((string) ($ai['subject'] ?? ''));
                     $subjectUnusable = $aiSubject === '' || $aiSubject === '—'
                         || \App\Services\DocumentFilenameParser::isUnusableSubject($aiSubject);
-                    // Last resort only if AI left Subject blank/wrong (e.g. Project header).
+                    // Last resort if AI left Subject blank/wrong — Title/Description, then Material:.
                     if ($subjectUnusable) {
                         $fromText = \App\Services\DocumentFilenameParser::extractReferenceAndSubject(
                             $pageText !== '' ? $pageText : null,
                             (string) $document->file_name
                         );
                         $textSubject = trim((string) ($fromText['subject'] ?? ''));
+                        if ($textSubject === '' || $textSubject === '—'
+                            || \App\Services\DocumentFilenameParser::isUnusableSubject($textSubject)) {
+                            $textSubject = \App\Services\DocumentFilenameParser::subjectFromMaterialField(
+                                $pageText !== '' ? $pageText : (string) ($ai['ocr_text'] ?? '')
+                            );
+                        }
                         if ($textSubject !== '' && $textSubject !== '—'
                             && ! \App\Services\DocumentFilenameParser::isUnusableSubject($textSubject)) {
                             $ai['subject'] = $textSubject;
-                            \Log::info('ProcessOCR used parser fallback for blank AI subject', [
+                            \Log::info('ProcessOCR used parser/Material fallback for blank AI subject', [
                                 'document_id' => $document->id,
                                 'subject' => mb_substr($textSubject, 0, 120),
                             ]);
                             if ($pageText !== '') {
-                                $ai['ocr_text'] = trim((string) ($ai['ocr_text'] ?? '')."\n".$pageText);
+                                $ai['ocr_text'] = trim((string) ($ai['ocr_text'] ?? '')."\n".$pageText."\nMaterial:\n".$textSubject);
                             }
                         }
                     }

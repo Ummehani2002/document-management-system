@@ -390,7 +390,14 @@ PROMPT;
             if ($material === '') {
                 $material = $this->harvestMaterialField($parsed);
             }
+            // Also pull Material: from the optional page-text hint (scanned forms).
+            if ($material === '' && is_string($pageTextHint) && trim($pageTextHint) !== '') {
+                $material = DocumentFilenameParser::subjectFromMaterialField($pageTextHint);
+            }
             $subject = $this->pickSubject($rawSubject, $title, $description, $contractTitle, $material);
+            if (($subject === '' || DocumentFilenameParser::isUnusableSubject($subject)) && $material !== '') {
+                $subject = $material;
+            }
             $folder = trim((string) ($parsed['folder'] ?? ''));
             $folder = $this->normalizeFolder($folder);
             $revision = $this->normalizeRevision(trim((string) ($parsed['revision_no'] ?? '')));
@@ -398,12 +405,18 @@ PROMPT;
             if ($subject !== '' && preg_match('/Approved\s+as\s+noted|^R\.?\d+(?:\s*\([A-Z]\))?/i', $subject)) {
                 $subject = '';
             }
+            if ($subject !== '' && DocumentFilenameParser::isUnusableSubject($subject) && $material !== '') {
+                $subject = $material;
+            }
 
             if ($subject === '' && $reference === '' && $folder === '') {
                 return null;
             }
 
             $ocrText = $this->toOcrText($reference, $subject, $folder, $revision, $contractTitle, $description);
+            if ($material !== '' && $subject !== '' && strcasecmp($material, $subject) === 0) {
+                $ocrText = trim($ocrText."\nMaterial:\n".$material);
+            }
 
             return [
                 'folder' => $folder !== '' ? $folder : '—',

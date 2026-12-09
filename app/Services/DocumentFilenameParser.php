@@ -2253,13 +2253,31 @@ class DocumentFilenameParser
     }
 
     /**
+     * Public: Material: field as Subject when Title / Subject / Description are missing.
+     */
+    public static function subjectFromMaterialField(?string $text): string
+    {
+        $text = trim(self::sanitizeOcrText((string) $text));
+        if ($text === '') {
+            return '';
+        }
+
+        return self::extractMaterialField(self::normalizeOcrText($text));
+    }
+
+    /**
      * Material: field — used as Subject when Title / Subject / Description are missing.
      * Example: Steel Reinforcement.
      */
     protected static function extractMaterialField(string $normalized): string
     {
+        // Allow "Material" / "Material:" even mid-line after other cells.
         if (! preg_match(
-            '/(?:^|\n)\s*Material\s*[:\-]?\s*([^\n]{3,120})/i',
+            '/(?:^|\n|[|\t])\s*Material\s*[:\-]\s*([^\n|]{3,120})/i',
+            $normalized,
+            $m
+        ) && ! preg_match(
+            '/(?:^|\n)\s*Material\s+([A-Za-z][A-Za-z0-9 \/\-]{2,80}?)(?=\s*(?:Manufacturer|Local\s+Supplier|APPROVAL|BoQ|Further\s+Comments|\n\s*[A-Z][a-z]+\s*:)|\s*$)/i',
             $normalized,
             $m
         )) {
