@@ -265,8 +265,9 @@ Return ONLY valid JSON with these keys:
   "reference_no": "ALWAYS the form field labeled Ref. No / Ref No / Reference No / Ref: when present. Otherwise Document No / Doc Trans No / Drawing Number / Aconex Ref / NCR Ref No. Never Contract Ref, Material Submittal Ref, MAIL NUMBER, or WTRAN.",
   "description": "Value of Description / Material Title / Materials for Inspection / Description of Works / Drawing Title (material or works text only). Empty string if missing.",
   "title": "Value of Title / Subject or Title / Description or Subject line. Empty string if missing.",
+  "material": "Value of the Material: field only (example: Steel Reinforcement). Empty string if missing.",
   "contract_title": "Value of Contract Title exactly as printed (join wrapped lines). Example: DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works. Empty string if missing.",
-  "subject": "Best single Subject line (see rules). Must not be empty if description, title, or contract_title has text.",
+  "subject": "Best single Subject line (see rules). Must not be empty if description, title, material, or contract_title has text.",
   "revision_no": "Revision cell value only (example: 0, 00, A, C1). Empty string if missing."
 }
 
@@ -305,10 +306,11 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - description = Description / Material Title / Drawing Title / Method Statement Title / Materials for Inspection / Description of Works (NOT Project / Client).
 - title = Title / Subject, Title & Description, Title / Description, Subject line, or Shop Drawing(s) Number & Title value.
 - contract_title = Contract Title value only (NOT Contract No).
-- subject = DMS Subject. Prefer title (Title / Subject / Number & Title), then description, then contract_title.
+- subject = DMS Subject. Prefer title (Title / Subject / Number & Title), then description, then material (Material: field), then contract_title.
+- If Subject / Title / Description are all empty, subject MUST be the Material: field when present (example: Steel Reinforcement).
 - Shop Drawing Submittal: title AND subject MUST be the value of "Shop Drawing(s) Number & Title" (example: "Shop Drawings for Hardscape Shade Structure Layouts"). NEVER use a table TITLE cell like "Shade Structure Layout Sheet 01". NEVER use DRAWING NO as subject.
 - Standalone shop drawing title block: title AND subject MUST be DRAWING TITLE (join wrapped lines; example: "EXISTING GROUND LEVEL LAYOUT SHEET 01"). NEVER use PROJECT name (example: "Eden Hills Luxury Villas Development"), client, consultant, or computer file name as subject.
-- MATERIAL APPROVAL forms: reference_no MUST be Reference No. (example: PSE20241019-PRS-MAT-HLS-0001). NEVER APPROVAL Reference (J384-ECC-MAR-STR-00). title AND subject MUST be the Material: field value (example: Steel Reinforcement). NEVER "MATERIAL APPROVAL", NEVER the PROJECT line (WASL GATE…), NEVER Manufacturer.
+- MATERIAL APPROVAL forms: reference_no MUST be Reference No. (example: PSE20241019-PRS-MAT-HLS-0001). NEVER APPROVAL Reference (J384-ECC-MAR-STR-00). subject MUST be Material: (Steel Reinforcement) when Title/Subject/Description are absent. NEVER "MATERIAL APPROVAL", NEVER the PROJECT line (WASL GATE…), NEVER Manufacturer.
 - For NCR / NON-CONFORMANCE REPORT: title AND subject MUST be the Title / Subject cell (example: "Pouring substandard/rejected concrete for precast stormwater/drainage gullies"). NEVER use Project, Client, Consultant, or Contractor as subject.
 - For MATERIAL SUBMITTAL: description MUST be the Description column material text. Stop before Manu/Supplier. Do NOT use Contract Title / Project as subject when Description exists. Do NOT prefix reference_no with SERIES.
 - NEVER put Project / Client / Consultant / Contractor values into title, description, or subject.
@@ -374,6 +376,7 @@ PROMPT;
             $reference = $this->normalizeReference(trim((string) ($parsed['reference_no'] ?? '')));
             $description = $this->normalizeSubject(trim((string) ($parsed['description'] ?? '')));
             $title = $this->normalizeSubject(trim((string) ($parsed['title'] ?? '')));
+            $material = $this->normalizeSubject(trim((string) ($parsed['material'] ?? '')));
             $contractTitle = $this->normalizeSubject(trim((string) ($parsed['contract_title'] ?? '')));
             $rawSubject = $this->normalizeSubject(trim((string) ($parsed['subject'] ?? '')));
             // Harvest "Material Submittal for …" from any returned field (models often mis-slot it).
@@ -384,7 +387,10 @@ PROMPT;
                     $description = $harvested;
                 }
             }
-            $subject = $this->pickSubject($rawSubject, $title, $description, $contractTitle);
+            if ($material === '') {
+                $material = $this->harvestMaterialField($parsed);
+            }
+            $subject = $this->pickSubject($rawSubject, $title, $description, $contractTitle, $material);
             $folder = trim((string) ($parsed['folder'] ?? ''));
             $folder = $this->normalizeFolder($folder);
             $revision = $this->normalizeRevision(trim((string) ($parsed['revision_no'] ?? '')));
@@ -564,13 +570,17 @@ PROMPT;
     }
 
     /**
-     * Prefer Description / Title; never keep chrome like "Raised By" or folder names.
-     * Fall back to Contract Title so Subject is never blank when that box exists.
+     * Prefer Title / Description / Subject; if those are empty, use Material: field.
      */
-    protected function pickSubject(string $subject, string $title, string $description, string $contractTitle): string
-    {
-        // Title / Subject first (NCR/RFI), then Description material lines, then other fields.
-        $candidates = [$title, $description, $subject, $contractTitle];
+    protected function pickSubject(
+        string $subject,
+        string $title,
+        string $description,
+        string $contractTitle,
+        string $material = ''
+    ): string {
+        // Title / Subject first (NCR/RFI), then Description, then Material:, then Contract Title.
+        $candidates = [$title, $description, $subject];
 
         // Strong win: material/works description phrasing from the Description column.
         foreach ([$description, $title, $subject] as $candidate) {
@@ -608,12 +618,46 @@ PROMPT;
             return $candidate;
         }
 
+        // No Subject / Title / Description → Material: (e.g. Steel Reinforcement).
+        $material = $this->normalizeSubject($material);
+        if ($material !== ''
+            && ! DocumentFilenameParser::isUnusableSubject($material)
+            && ! $this->looksLikeProjectOrPartyField($material)
+            && ! preg_match('/^(?:APPROVAL|MATERIAL\s+APPROVAL)$/i', $material)) {
+            return $material;
+        }
+
         $contractTitle = $this->normalizeSubject($contractTitle);
         if ($contractTitle !== ''
             && ! preg_match('/^(?:raised\s+by|contractor)/i', $contractTitle)
             && ! $this->looksLikeContractTitleFragment($contractTitle)
             && ! $this->looksLikeProjectOrPartyField($contractTitle)) {
             return $contractTitle;
+        }
+
+        return '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $parsed
+     */
+    protected function harvestMaterialField(array $parsed): string
+    {
+        foreach (['material', 'description', 'title', 'subject'] as $key) {
+            $value = trim((string) ($parsed[$key] ?? ''));
+            if ($value === '') {
+                continue;
+            }
+            if (preg_match('/(?:^|\b)Material\s*[:\-]\s*([A-Za-z0-9][^\n]{2,80})/i', $value, $m)) {
+                return $this->normalizeSubject($m[1]);
+            }
+        }
+        $blob = trim(implode("\n", array_map(
+            static fn ($v) => is_scalar($v) ? trim((string) $v) : '',
+            $parsed
+        )));
+        if (preg_match('/(?:^|\n)\s*Material\s*[:\-]\s*([A-Za-z0-9][^\n]{2,80})/i', $blob, $m)) {
+            return $this->normalizeSubject($m[1]);
         }
 
         return '';

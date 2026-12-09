@@ -2207,6 +2207,12 @@ class DocumentFilenameParser
             }
         }
 
+        // No Subject / Title / Description → Material: field (e.g. Steel Reinforcement).
+        $fromMaterial = self::extractMaterialField($normalized);
+        if ($fromMaterial !== '') {
+            return $fromMaterial;
+        }
+
         return '';
     }
 
@@ -2235,7 +2241,7 @@ class DocumentFilenameParser
     }
 
     /**
-     * MATERIAL APPROVAL form: Subject = Material: value (Steel Reinforcement).
+     * MATERIAL APPROVAL (and similar): prefer Material: early when the form is that type.
      */
     protected static function extractMaterialApprovalMaterialField(string $normalized): string
     {
@@ -2243,6 +2249,15 @@ class DocumentFilenameParser
             return '';
         }
 
+        return self::extractMaterialField($normalized);
+    }
+
+    /**
+     * Material: field — used as Subject when Title / Subject / Description are missing.
+     * Example: Steel Reinforcement.
+     */
+    protected static function extractMaterialField(string $normalized): string
+    {
         if (! preg_match(
             '/(?:^|\n)\s*Material\s*[:\-]?\s*([^\n]{3,120})/i',
             $normalized,
@@ -2253,7 +2268,7 @@ class DocumentFilenameParser
 
         $value = trim(preg_replace('/\s+/', ' ', (string) $m[1]) ?? '');
         $value = preg_replace(
-            '/\s*(?:Manufacturer|Local\s+Supplier|APPROVAL\s+Reference|BoQ\s+References?|Further\s+Comments|Discipline|Date\s+Issued).*$/i',
+            '/\s*(?:Manufacturer|Local\s+Supplier|APPROVAL\s+Reference|BoQ\s+References?|Further\s+Comments|Discipline|Date\s+Issued|Material\s+Title|Material\s+Description|Material\s+Submittal).*$/i',
             '',
             $value
         ) ?? $value;
@@ -2262,8 +2277,9 @@ class DocumentFilenameParser
             || self::isJunkSubject($value)
             || self::isGenericFormLabel($value)
             || self::looksLikeProjectHeaderSubject($value)
-            || preg_match('/^MATERIAL\s+APPROVAL$/i', $value)
-            || preg_match('/WASL\s+GATE|JOGGING|CYCLING\s+TRACK/i', $value)) {
+            || preg_match('/^(?:MATERIAL\s+APPROVAL|APPROVAL|as\s+per\s+Spec)/i', $value)
+            || preg_match('/WASL\s+GATE|JOGGING|CYCLING\s+TRACK/i', $value)
+            || preg_match('/^(?:Inspection|Submittal|Title|Description)\b/i', $value)) {
             return '';
         }
 
