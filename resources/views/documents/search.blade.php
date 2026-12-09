@@ -22,9 +22,34 @@
 @endif
 
 <style>
+    .dms-grid-wrap.dms-search-results {
+        max-height: min(72vh, calc(100vh - 240px));
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+
     .dms-grid-table.dms-search-grid {
         min-width: 2100px;
         table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .dms-search-grid thead th {
+        position: sticky;
+        top: 0;
+        z-index: 6;
+        background: #f1f5f9;
+        box-shadow: inset 0 -1px 0 #cbd5e1;
+    }
+
+    .dms-search-grid thead th:has(.dms-col-filter-menu.is-open) {
+        z-index: 12;
+    }
+
+    .dms-search-grid thead th.dms-col-filterable.is-active,
+    .dms-search-grid thead th:has(.dms-col-menu-trigger.is-active) {
+        background: #e8f1fb;
     }
 
     .dms-search-grid .col-name {
@@ -135,7 +160,7 @@
         position: absolute;
         top: calc(100% - 2px);
         left: 0;
-        z-index: 40;
+        z-index: 20;
         width: 220px;
         padding: 6px 0;
         background: #fff;
@@ -1001,7 +1026,7 @@
 
             <section>
                 @include('documents.partials.bulk-toolbar')
-                <div class="card dms-grid-wrap" style="margin-top: 0;">
+                <div class="card dms-grid-wrap dms-search-results" style="margin-top: 0;">
                     <table class="dms-grid-table dms-search-grid min-w-xl">
                         <thead>
                             <tr>
@@ -1196,7 +1221,7 @@
         </script>
     @else
         @include('documents.partials.bulk-toolbar')
-        <div class="card dms-grid-wrap" style="margin-top: 0;">
+        <div class="card dms-grid-wrap dms-search-results" style="margin-top: 0;">
             <table class="dms-grid-table dms-search-grid min-w-xl">
                 <thead>
                     <tr>
