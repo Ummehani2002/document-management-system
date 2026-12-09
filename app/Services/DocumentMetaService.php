@@ -418,11 +418,28 @@ class DocumentMetaService
             (string) $document->file_name
         );
 
-        $reference = $this->pickValue(
-            $preferred['reference_no'] ?? null,
-            $parsed['reference_no'] ?? null,
-            $document->reference_no
-        );
+        // Hard rule for every upload: labeled Ref. No / Ref: wins over AI guesses.
+        $labeledRef = '';
+        if (trim((string) $text) !== '') {
+            $labeledRef = DocumentFilenameParser::primaryRefNoField((string) $text);
+        }
+        $preferredRef = self::normalizeStored((string) ($preferred['reference_no'] ?? ''));
+        if ($preferredRef !== null && (
+            preg_match('/-WTRAN-|-EMPI-/i', $preferredRef)
+            || DocumentFilenameParser::looksLikeContractReference($preferredRef)
+            || DocumentFilenameParser::looksLikeSecondarySubmittalReference($preferredRef)
+        )) {
+            $preferredRef = null;
+        }
+        if ($labeledRef !== '') {
+            $reference = $labeledRef;
+        } else {
+            $reference = $this->pickValue(
+                $preferredRef,
+                $parsed['reference_no'] ?? null,
+                $document->reference_no
+            );
+        }
         $subject = $this->pickValue(
             $preferred['subject'] ?? null,
             $parsed['subject'] ?? null,

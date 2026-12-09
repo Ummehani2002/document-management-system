@@ -1007,12 +1007,8 @@ class DocumentFilenameParser
         if ($ocr !== '') {
             $normalized = self::normalizeOcrText($ocr);
 
-            // Letters: bare "Ref:" (700478-P2-S-LTR-0245), never Contract Ref.
-            $referenceNo = self::letterHeaderRef($normalized);
-            // Cover forms: header Ref. No / Reference No wins over table DRAWING NO.
-            if ($referenceNo === '') {
-                $referenceNo = self::headerSubmittalRefNo($normalized);
-            }
+            // Universal rule: labeled Ref. No / Ref: is always the document Reference.
+            $referenceNo = self::primaryRefNoField($normalized);
             if ($referenceNo === '') {
                 $referenceNo = self::attachmentDocumentNumber($normalized);
             }
@@ -1020,8 +1016,8 @@ class DocumentFilenameParser
                 $referenceNo = self::explicitReferenceNumber($normalized);
             }
             if ($referenceNo !== '' && self::looksLikeContractReference($referenceNo)) {
-                $letterRef = self::letterHeaderRef($normalized);
-                $referenceNo = $letterRef !== '' ? $letterRef : '';
+                $refNo = self::primaryRefNoField($normalized);
+                $referenceNo = $refNo !== '' ? $refNo : '';
             }
             // Standalone drawing sheets only — never prefer DRAWING NO when Ref. No exists.
             if ($referenceNo === '' && ! self::looksLikeSubmittalCoverForm($normalized)) {
@@ -1484,7 +1480,21 @@ class DocumentFilenameParser
     }
 
     /**
-     * Header Ref. No / Reference No on MIR / Shop Drawing / Material Approval covers.
+     * Universal: value of Ref. No / Reference No / Ref: on ANY document.
+     * Wins over Contract Ref, Material Submittal Ref, Drawing No, WTRAN.
+     */
+    public static function primaryRefNoField(string $text): string
+    {
+        $fromHeader = self::headerSubmittalRefNo($text);
+        if ($fromHeader !== '') {
+            return $fromHeader;
+        }
+
+        return self::letterHeaderRef($text);
+    }
+
+    /**
+     * Header Ref. No / Reference No on MIR / Shop Drawing / Material Approval / all forms.
      * Must win over Material Submittal Ref. No. and table DRAWING NO.
      */
     protected static function headerSubmittalRefNo(string $text): string
@@ -1492,6 +1502,7 @@ class DocumentFilenameParser
         $patterns = [
             '/(?:^|\n)\s*Ref\.?\s*No\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/ ]{4,100})/im',
             '/(?:^|\n)\s*Reference\s*No\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/ ]{4,100})/im',
+            '/(?:^|\n)\s*Reference\s*Number\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_.\/ ]{4,100})/im',
         ];
         $best = '';
         $bestScore = -1;
@@ -1503,26 +1514,32 @@ class DocumentFilenameParser
                 $full = (string) $m[0][0];
                 $offset = (int) $m[0][1];
                 $prefix = strtoupper(substr($text, max(0, $offset - 56), 56));
-                // Never take Material Submittal / Approval Submittal / Drawing Ref as the document Ref. No.
+                // Never take Material Submittal / Approval Submittal / Drawing Ref / Contract as Ref. No.
                 if (preg_match(
-                    '/(?:DRAWING|DWG|SPEC|BQ|COC|COMPUTER\s+FILE|FILE|MATERIALS?\s+APPROVAL\s+SUBMITTAL|MATERIAL\s+SUBMITTAL)\s*$/i',
+                    '/(?:DRAWING|DWG|SPEC|BQ|COC|COMPUTER\s+FILE|FILE|CONTRACT|MATERIALS?\s+APPROVAL\s+SUBMITTAL|MATERIAL\s+SUBMITTAL)\s*$/i',
                     trim($prefix)
                 )) {
                     continue;
                 }
                 if (preg_match('/Material\s+Submittal\s+Ref/i', $full)
-                    || preg_match('/Materials?\s+Approval\s+Submittal\s+Ref/i', substr($text, max(0, $offset - 40), 80))) {
+                    || preg_match('/Materials?\s+Approval\s+Submittal\s+Ref/i', substr($text, max(0, $offset - 40), 80))
+                    || preg_match('/Contract\s+Ref/i', substr($text, max(0, $offset - 24), 40))) {
                     continue;
                 }
                 $raw = preg_replace('/\s+/', '', trim((string) $m[1][0])) ?? '';
                 $candidate = self::stripSpuriousReferencePrefix($raw);
-                if ($candidate === '' || ! self::looksLikeFormReference($candidate)) {
+                if ($candidate === '' || self::looksLikeContractReference($candidate)) {
+                    continue;
+                }
+                if (! self::looksLikeFormReference($candidate) && ! self::looksLikeLetterReference($candidate)) {
                     continue;
                 }
                 if (self::looksLikeSecondarySubmittalReference($candidate)) {
                     continue;
                 }
                 $score = self::primaryDocumentRefScore($candidate);
+                // Earlier on the page (header) beats later body refs.
+                $score += max(0, 20 - (int) floor($offset / 800));
                 if ($score > $bestScore) {
                     $bestScore = $score;
                     $best = strtoupper($candidate);
@@ -1612,7 +1629,7 @@ class DocumentFilenameParser
      */
     protected static function drawingNumberFromTitleBlock(string $text): string
     {
-        if (self::headerSubmittalRefNo($text) !== '') {
+        if (self::primaryRefNoField($text) !== '') {
             return '';
         }
         if (self::looksLikeSubmittalCoverForm($text)) {

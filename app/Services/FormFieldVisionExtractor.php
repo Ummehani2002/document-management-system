@@ -262,7 +262,7 @@ You decide Reference, Subject/Description, Revision, and Folder from the form im
 Return ONLY valid JSON with these keys:
 {
   "folder": "one folder name from this exact list: {$folderChoices}",
-  "reference_no": "Document No / Doc Trans No / REFERENCE NUMBER / IR Ref No / Submittal No / Submittal Ref / Ref No / MIR No. Never use MAIL NUMBER when REFERENCE NUMBER is present. Never glue Action Required or Contract Title into this value.",
+  "reference_no": "ALWAYS the form field labeled Ref. No / Ref No / Reference No / Ref: when present. Otherwise Document No / Doc Trans No / Drawing Number / Aconex Ref / NCR Ref No. Never Contract Ref, Material Submittal Ref, MAIL NUMBER, or WTRAN.",
   "description": "Value of Description / Material Title / Materials for Inspection / Description of Works / Drawing Title (material or works text only). Empty string if missing.",
   "title": "Value of Title / Subject or Title / Description or Subject line. Empty string if missing.",
   "contract_title": "Value of Contract Title exactly as printed (join wrapped lines). Example: DHE-I-080-Dubai Hills Estate Development PA07 & PA13 Public Realm & Landscaping Works. Empty string if missing.",
@@ -285,23 +285,17 @@ Rules for folder (choose exactly one from the list):
 - INTERNAL MEMO → Internal Memo
 - If unsure, pick the closest list value.
 
-Rules for reference_no:
-- Incoming / outgoing LETTERS: reference_no MUST be the letter header field labeled Ref: or Reference: (example: 700478-P2-S-LTR-0245). NEVER use Contract Ref (example: ALJADA/MWC/519). NEVER use Project as reference.
-- Aconex/email PAGE 1 is often only the mail/attachment cover. Do NOT use AMA…-WTRAN-… or AMA…-EMPI-… as reference_no for the filed document.
-- On an Aconex mail cover, prefer Document No from the attachments table / filename (example: 1TB02012-012C20-AMA-EMI-CM-0002-C0). Keep trailing -C0/-C1. If this page has only MAIL NUMBER / WTRAN REFERENCE NUMBER (AMA02012-WTRAN-180892), leave reference_no empty — never use WTRAN.
-- On the attached Employer's Instruction / form page, reference_no MUST be the document Document No / Aconex Ref / EI No (example: 1TB02012-012C20-AMA-EMI-CM-0002 or …-0002-C0), never the mail WTRAN number AMA02012-WTRAN-180892.
-- Do not return the mail number (EMPI) as reference_no.
-- CRITICAL — Ref. No vs other refs (ALL document types):
-  - When the form has a header field labeled Ref. No / Reference No / Ref. No., reference_no MUST be THAT value (example: MIR-TWR-LS-049, PSE20241028-EHV-SD-HLS-0004).
-  - On MIR / Material Inspection Request: reference_no = header Ref. No (MIR-TWR-LS-049). NEVER use Material Submittal Ref. No. (MS-TWR-ARCH-194). Subject/title = Material Description (example: Material Inspection Request for Black Wash Sand).
-  - NEVER use DRAWING NO / Drawing Number from a table row when a Ref. No / Reference No field exists.
-  - Shop Drawing Submittal cover sheets: reference_no = header Ref. No only. Table DRAWING NO is NOT the document reference.
-  - MATERIAL APPROVAL forms: reference_no = Reference No. field only.
-  - Standalone drawing title block (DRAWING TITLE + DRAWING NUMBER / COMPUTER FILE REFERENCE NUMBER): reference_no MUST be the drawing register EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER (strip .DWG/.PDF). Prefer DRAWING NUMBER when both exist; Computer File Reference is valid when it holds the same register. NEVER use PROJECT code alone (PSE20241028). NEVER invent project slugs like EDEN-HILLS-001.
-- On an RFI, use RFI No / Ref No / Document No (example: PIC02012-RFI-000007). Do NOT use DRAWING NO. values as reference_no.
-- On a MATERIAL SUBMITTAL, reference_no MUST be Document No or Doc Trans No only (example: DHE-I-080-PSE-MTS-IRR-018). Never prefix with REQUIRED / Action Required / For Approval. Never append Contract Title or Contract No.
-- On an NCR / NON-CONFORMANCE REPORT, reference_no MUST be NCR Ref No (example: JH-INF-NCR-PAR-PSC-0001).
-- On CONSULTANT'S REVIEW / shop drawing review sheets, reference_no MUST be Submittal Ref (example: UNEC-PJA-SDS-INF-FRN-001). Revision may be the trailing R1 / R.01 beside it.
+Rules for reference_no (EVERY document type — same rule always):
+- FIRST look for a field labeled exactly: Ref. No / Ref No / Ref. No. / Reference No / Reference No. / Ref:
+- If that field exists, reference_no MUST be its value. Examples: MIR-TWR-LS-049, PSE20241028-EHV-SD-HLS-0004, 700478-P2-S-LTR-0245, PSE20241019-PRS-MAT-HLS-0001.
+- NEVER use these instead of Ref. No: Contract Ref, Material Submittal Ref. No, Materials Approval Submittal Ref, Project, MAIL NUMBER, WTRAN, EMPI, Drawing No table rows (when Ref. No exists).
+- Only if Ref. No / Ref: is missing, fall back in order: Document No / Doc Trans No / NCR Ref No / Aconex Ref / Drawing Number / Computer File Reference Number (strip .DWG) / Submittal Ref.
+- Letters: Ref: 700478-P2-S-LTR-0245 — NOT Contract Ref ALJADA/MWC/519.
+- MIR: Ref. No MIR-TWR-LS-049 — NOT Material Submittal Ref MS-TWR-ARCH-194.
+- Shop Drawing Submittal: header Ref. No — NOT table DRAWING NO.
+- Email/Aconex cover: never WTRAN/EMPI; use attachment Document No when that is the filed document.
+- Material Submittal without Ref. No: Document No / Doc Trans No only.
+- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference (EHLD-PSE-SD-LD-EGL-001).
 
 Rules for description / title / contract_title / subject (EVERY document type):
 - Always fill the separate keys when those labels exist on THIS page. Read by FIELD NAME.
