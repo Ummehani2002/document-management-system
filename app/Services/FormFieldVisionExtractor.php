@@ -395,6 +395,25 @@ PROMPT;
             if ($material === '' && is_string($pageTextHint) && trim($pageTextHint) !== '') {
                 $material = DocumentFilenameParser::subjectFromMaterialField($pageTextHint);
             }
+            // Description sometimes holds the material name while subject/contract_title hold project chrome.
+            if ($material === ''
+                && $description !== ''
+                && ! DocumentFilenameParser::looksLikeContractTitleSubject($description)
+                && ! $this->looksLikeContractTitleFragment($description)
+                && ! $this->looksLikeProjectOrPartyField($description)
+                && ! $this->looksLikeMaterialOrWorksDescription($description)
+                && mb_strlen($description) <= 80
+                && preg_match('/^[A-Za-z][A-Za-z0-9 \/\-&]{2,78}$/u', $description)) {
+                $material = $description;
+            }
+            if (DocumentFilenameParser::looksLikeContractTitleSubject($description)
+                || $this->looksLikeContractTitleFragment($description)) {
+                $description = '';
+            }
+            if (DocumentFilenameParser::looksLikeContractTitleSubject($rawSubject)
+                || $this->looksLikeContractTitleFragment($rawSubject)) {
+                $rawSubject = '';
+            }
             $subject = $this->pickSubject($rawSubject, $title, $description, $contractTitle, $material);
             if (($subject === ''
                 || DocumentFilenameParser::isUnusableSubject($subject)

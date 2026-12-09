@@ -2389,12 +2389,17 @@ class DocumentFilenameParser
     protected static function extractMaterialField(string $normalized): string
     {
         // Allow "Material" / "Material:" even mid-line after other cells.
+        // Also stacked table: Material\nSteel Reinforcement\nManufacturer
         if (! preg_match(
             '/(?:^|\n|[|\t])\s*Material\s*[:\-]\s*([^\n|]{3,120})/i',
             $normalized,
             $m
         ) && ! preg_match(
             '/(?:^|\n)\s*Material\s+([A-Za-z][A-Za-z0-9 \/\-]{2,80}?)(?=\s*(?:Manufacturer|Local\s+Supplier|APPROVAL|BoQ|Further\s+Comments|\n\s*[A-Z][a-z]+\s*:)|\s*$)/i',
+            $normalized,
+            $m
+        ) && ! preg_match(
+            '/(?:^|\n)\s*Material\s*(?:\n|\r\n?)\s*([A-Za-z][A-Za-z0-9 \/\-]{2,80}?)\s*(?=(?:\n|\r\n?)\s*(?:Manufacturer|Local\s+Supplier|APPROVAL|BoQ|Further\s+Comments|Discipline|Date\s+Issued))/i',
             $normalized,
             $m
         )) {

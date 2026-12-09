@@ -32,6 +32,8 @@ class DocumentMetaService
 
         try {
             self::rereadEmployerInstructionPage($document);
+            self::rereadBlankMaterialSubject($document);
+            $document->refresh();
             $storedRef = self::normalizeStored((string) ($document->reference_no ?? ''));
             $storedSubject = self::normalizeStored((string) ($document->subject ?? ''));
             self::repairStoredFolder($document);
@@ -205,6 +207,111 @@ class DocumentMetaService
     }
 
     private static int $employerPageRereads = 0;
+
+    private static int $materialPageRereads = 0;
+
+    /**
+     * Material Submittal / Approval with blank Subject: re-read the PDF via vision
+     * so Material: (e.g. Steel Reinforcement) fills Document Subject on Search load.
+     */
+    private static function rereadBlankMaterialSubject(Document $document): void
+    {
+        if (! $document->exists || $document->metaLocksAutoMeta() || $document->metaIsManuallyReviewed()) {
+            return;
+        }
+        if (self::$materialPageRereads >= 2) {
+            return;
+        }
+        if (! preg_match('/\.pdf$/i', (string) $document->file_name)) {
+            return;
+        }
+
+        $subject = trim((string) ($document->subject ?? ''));
+        $subjectBlank = $subject === '' || $subject === '—'
+            || DocumentFilenameParser::isUnusableSubject($subject)
+            || DocumentFilenameParser::looksLikeContractTitleSubject($subject);
+        if (! $subjectBlank) {
+            return;
+        }
+
+        $file = (string) $document->file_name;
+        $type = (string) ($document->document_type ?? '');
+        $ocr = (string) ($document->ocr_text ?? '');
+        $looksMat = (bool) preg_match('/(?:^|[-_\/])MAT(?:[-_\/]|$)/i', $file)
+            || strcasecmp($type, 'Material Submittal') === 0
+            || (bool) preg_match('/MATERIAL\s+(?:SUBMITTAL|APPROVAL)/i', $ocr);
+        if (! $looksMat) {
+            return;
+        }
+
+        // Already have Material: in OCR — repairStoredMeta / seed will use it; no vision needed.
+        if (DocumentFilenameParser::subjectFromMaterialField($ocr) !== '') {
+            return;
+        }
+
+        $vision = app(FormFieldVisionExtractor::class);
+        if (! $vision->enabled()) {
+            return;
+        }
+
+        $cacheKey = 'dms-mat-subject-reread:'.$document->id;
+        if (! Cache::add($cacheKey, 1, now()->addMinutes(20))) {
+            return;
+        }
+
+        $location = DocumentLocationResolver::resolve((string) $document->file_path);
+        if ($location === null) {
+            Cache::forget($cacheKey);
+
+            return;
+        }
+
+        self::$materialPageRereads++;
+        $tempPath = null;
+        try {
+            if ($location['source'] === 'file') {
+                $pdfPath = $location['path'];
+            } else {
+                $tempPath = tempnam(sys_get_temp_dir(), 'dms_mat_').'.pdf';
+                file_put_contents($tempPath, Storage::disk($location['disk'])->get($location['path']));
+                $pdfPath = $tempPath;
+            }
+
+            $pageText = '';
+            try {
+                $pageText = trim(app(PdfFirstPageOcrService::class)->extractTextForClassification($pdfPath));
+            } catch (\Throwable) {
+                $pageText = '';
+            }
+
+            $ai = $vision->extractFromPdfPath($pdfPath, $pageText !== '' ? $pageText : null);
+            if (! is_array($ai)) {
+                Cache::forget($cacheKey);
+
+                return;
+            }
+
+            $synced = app(self::class)->syncFromAiResult($document->fresh(), $ai);
+            $filled = self::normalizeStored((string) ($synced['subject'] ?? ''));
+            if ($filled === null
+                || DocumentFilenameParser::isUnusableSubject($filled)
+                || DocumentFilenameParser::looksLikeContractTitleSubject($filled)) {
+                Cache::forget($cacheKey);
+
+                return;
+            }
+
+            // Keep cache so we do not re-bill vision every Search refresh.
+            Cache::put($cacheKey, 1, now()->addHours(12));
+        } catch (\Throwable $e) {
+            Cache::forget($cacheKey);
+            self::reportQuietly($e);
+        } finally {
+            if ($tempPath !== null && is_file($tempPath)) {
+                @unlink($tempPath);
+            }
+        }
+    }
 
     /**
      * Settle the folder from the first-page text. The filename is not used.

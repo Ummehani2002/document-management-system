@@ -207,6 +207,24 @@ test('displayFor replaces truncated morning OCR codes with the filename register
     expect($matMeta['subject'])->toBe('Steel Reinforcement');
     expect($matApproval->fresh()->subject)->toBe('Steel Reinforcement');
 
+    $matBlank = Document::create([
+        'entity_id' => $entity->id,
+        'project_id' => $project->id,
+        'discipline' => 'Hard Landscape',
+        'document_type' => 'Material Submittal',
+        'file_name' => 'PSE20241019-PRS-MAT-HLS-0002.pdf',
+        'file_path' => 'docs/mat-blank.pdf',
+        'reference_no' => 'PSE20241019-PRS-MAT-HLS-0002',
+        'subject' => null,
+        'meta_source' => 'ai',
+        'needs_review' => true,
+        'ocr_text' => "MATERIAL APPROVAL\nReference No.: PSE20241019-PRS-MAT-HLS-0002\n"
+            ."Contract Title: MLI20261082 — JOURI HILLS SUPPLY & INSTALLATION\n"
+            ."Material:\nSteel Reinforcement\nManufacturer: Example Steel LLC",
+    ]);
+    $blankMeta = DocumentMetaService::displayFor($matBlank->fresh());
+    expect($blankMeta['subject'])->toBe('Steel Reinforcement');
+
     $graphicMeta = DocumentMetaService::displayFor($graphic->fresh());
     expect($graphicMeta['reference_no'])->toBe('3501B-MAR-L-026');
     expect($graphicMeta['revision_no'])->toBe('01');
