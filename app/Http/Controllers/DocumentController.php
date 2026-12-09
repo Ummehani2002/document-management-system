@@ -840,9 +840,12 @@ class DocumentController extends Controller
 
             $collection->transform(function (Document $document) use ($activityUsers, $familyCounts) {
                 // Avoid Storage::exists / R2 HEAD per row — that hangs search behind Cloud's proxy.
+                // Any non-empty storage key counts as available; view/download still resolve for real.
                 $path = ltrim(str_replace('\\', '/', (string) $document->file_path), '/');
                 $document->file_available = $path !== '' && (
-                    str_starts_with($path, 'documents/')
+                    str_starts_with(strtolower($path), 'documents/')
+                    || str_contains(strtolower($path), '/documents/')
+                    || (bool) preg_match('/\.(pdf|docx?|xlsx?|pptx?|png|jpe?g|gif|zip|msg|eml)$/i', $path)
                     || is_file((string) $document->file_path)
                 );
 
