@@ -61,6 +61,30 @@ class DocumentLocationResolver
             }
         }
 
+        // After a folder move, DB may still point at the old documents/{entity}/{project}/{folder}/file
+        // while the object already lives under a sibling folder. Probe a few common siblings.
+        foreach ($candidateDisks as $disk) {
+            foreach (self::siblingFolderCandidates($normalizedPath) as $candidatePath) {
+                try {
+                    if (Storage::disk($disk)->exists($candidatePath)) {
+                        Log::info('Document lookup resolved via sibling folder', [
+                            'disk' => $disk,
+                            'requested' => $normalizedPath,
+                            'found' => $candidatePath,
+                        ]);
+
+                        return ['source' => 'disk', 'disk' => $disk, 'path' => $candidatePath];
+                    }
+                } catch (\Throwable $e) {
+                    Log::warning('Document lookup sibling probe failed', [
+                        'disk' => $disk,
+                        'path' => $candidatePath,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+
         $absoluteCandidates = [];
         foreach ($relativeCandidates as $candidatePath) {
             $absoluteCandidates[] = storage_path('app/' . $candidatePath);
@@ -78,5 +102,43 @@ class DocumentLocationResolver
         }
 
         return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected static function siblingFolderCandidates(string $normalizedPath): array
+    {
+        if (! preg_match('#^(documents/[^/]+/[^/]+/)([^/]+)(/[^/]+)$#', $normalizedPath, $m)) {
+            return [];
+        }
+
+        $prefix = $m[1];
+        $currentFolder = strtolower($m[2]);
+        $file = $m[3];
+        $folders = [
+            'other',
+            'material-submittal',
+            'material-inspection-request',
+            'shop-drawing',
+            'work-inspection',
+            'request-for-information',
+            'incoming-or-outgoing-letter',
+            'method-statement',
+            'ncr',
+            'engineers-instruction',
+            'as-built-drawing-submittal',
+            'document-transmittal',
+        ];
+
+        $out = [];
+        foreach ($folders as $folder) {
+            if ($folder === $currentFolder) {
+                continue;
+            }
+            $out[] = $prefix.$folder.$file;
+        }
+
+        return $out;
     }
 }

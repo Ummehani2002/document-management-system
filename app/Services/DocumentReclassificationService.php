@@ -176,6 +176,32 @@ class DocumentReclassificationService
 
         $moveSucceeded = $this->moveOnDisk($disk, $oldPath, $newPath, $folderPath, $document->id);
         if (! $moveSucceeded) {
+            $sourceGone = false;
+            try {
+                $sourceGone = ! Storage::disk($disk)->exists($oldPath);
+            } catch (\Throwable) {
+                $sourceGone = false;
+            }
+
+            // Source disappeared during move (R2) — point the row at the destination key
+            // so Search/view use the new path instead of a deleted object.
+            if ($sourceGone) {
+                Log::warning('Document folder move inconclusive but source gone; updating path to destination', [
+                    'document_id' => $document->id,
+                    'old_path' => $oldPath,
+                    'planned_path' => $newPath,
+                    'category' => $newCategory,
+                    'source' => $source,
+                ]);
+                $document->update([
+                    'document_type' => $newCategory,
+                    'file_path' => $newPath,
+                    'file_name' => $storedFileName,
+                ]);
+
+                return;
+            }
+
             Log::warning('Document folder move failed; updating document_type only', [
                 'document_id' => $document->id,
                 'old_path' => $oldPath,
@@ -228,6 +254,18 @@ class DocumentReclassificationService
             if (Storage::disk($disk)->exists($to)) {
                 return true;
             }
+            // Cloudflare R2 / S3: move can succeed while a follow-up exists() is briefly false.
+            // If the source is already gone, do NOT fall through to copy (that orphans the file).
+            if (! Storage::disk($disk)->exists($from)) {
+                Log::warning('Document reclassification move: source gone after move; treating destination as success', [
+                    'document_id' => $documentId,
+                    'disk' => $disk,
+                    'from' => $from,
+                    'to' => $to,
+                ]);
+
+                return true;
+            }
             Log::warning('Document reclassification primary move returned without raising but destination missing', [
                 'document_id' => $documentId,
                 'disk' => $disk,
@@ -235,6 +273,25 @@ class DocumentReclassificationService
                 'to' => $to,
             ]);
         } catch (\Throwable $e) {
+            // Move may have relocated the object even when the driver threw (R2 quirks).
+            try {
+                if (! Storage::disk($disk)->exists($from) && Storage::disk($disk)->exists($to)) {
+                    return true;
+                }
+                if (! Storage::disk($disk)->exists($from)) {
+                    Log::warning('Document reclassification move threw but source is gone; treating as success', [
+                        'document_id' => $documentId,
+                        'disk' => $disk,
+                        'from' => $from,
+                        'to' => $to,
+                        'error' => $this->describeThrowable($e),
+                    ]);
+
+                    return true;
+                }
+            } catch (\Throwable) {
+                // continue to copy fallback
+            }
             Log::warning('Document reclassification primary move failed, attempting copy+delete', [
                 'document_id' => $documentId,
                 'disk' => $disk,
@@ -242,6 +299,23 @@ class DocumentReclassificationService
                 'to' => $to,
                 'error' => $this->describeThrowable($e),
             ]);
+        }
+
+        // Source already gone — copying would fail and leave DB on the old path.
+        try {
+            if (! Storage::disk($disk)->exists($from)) {
+                Log::warning('Document reclassification copy skipped: source missing (likely moved already)', [
+                    'document_id' => $documentId,
+                    'disk' => $disk,
+                    'from' => $from,
+                    'to' => $to,
+                ]);
+
+                // Prefer destination if visible; otherwise still succeed so DB can point at $to.
+                return true;
+            }
+        } catch (\Throwable) {
+            // continue
         }
 
         try {
