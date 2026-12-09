@@ -288,7 +288,7 @@ Rules for folder (choose exactly one from the list):
 Rules for reference_no (EVERY document type — same rule always):
 - FIRST look for a field labeled exactly: Ref. No / Ref No / Ref. No. / Reference No / Reference No. / Ref:
 - If that field exists, reference_no MUST be its value. Examples: MIR-TWR-LS-049, PSE20241028-EHV-SD-HLS-0004, 700478-P2-S-LTR-0245, PSE20241019-PRS-MAT-HLS-0001.
-- NEVER use these instead of Ref. No: Contract Ref, Material Submittal Ref. No, Materials Approval Submittal Ref, Project, MAIL NUMBER, WTRAN, EMPI, Drawing No table rows (when Ref. No exists).
+- NEVER use these instead of Ref. No / Reference No: Contract Ref, APPROVAL Reference, Material Submittal Ref. No, Materials Approval Submittal Ref, Project No, Project, MAIL NUMBER, WTRAN, EMPI, Drawing No table rows (when Ref. No exists), BoQ References.
 - Only if Ref. No / Ref: is missing, fall back in order: Document No / Doc Trans No / NCR Ref No / Aconex Ref / Drawing Number / Computer File Reference Number (strip .DWG) / Submittal Ref.
 - Letters: Ref: 700478-P2-S-LTR-0245 — NOT Contract Ref ALJADA/MWC/519.
 - MIR: Ref. No MIR-TWR-LS-049 — NOT Material Submittal Ref MS-TWR-ARCH-194.
@@ -308,7 +308,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
 - subject = DMS Subject. Prefer title (Title / Subject / Number & Title), then description, then contract_title.
 - Shop Drawing Submittal: title AND subject MUST be the value of "Shop Drawing(s) Number & Title" (example: "Shop Drawings for Hardscape Shade Structure Layouts"). NEVER use a table TITLE cell like "Shade Structure Layout Sheet 01". NEVER use DRAWING NO as subject.
 - Standalone shop drawing title block: title AND subject MUST be DRAWING TITLE (join wrapped lines; example: "EXISTING GROUND LEVEL LAYOUT SHEET 01"). NEVER use PROJECT name (example: "Eden Hills Luxury Villas Development"), client, consultant, or computer file name as subject.
-- MATERIAL APPROVAL: subject is the works/package title under the banner when present; NEVER use only the words "MATERIAL APPROVAL" as subject if a longer title exists below/near Reference No.
+- MATERIAL APPROVAL forms: reference_no MUST be Reference No. (example: PSE20241019-PRS-MAT-HLS-0001). NEVER APPROVAL Reference (J384-ECC-MAR-STR-00). title AND subject MUST be the Material: field value (example: Steel Reinforcement). NEVER "MATERIAL APPROVAL", NEVER the PROJECT line (WASL GATE…), NEVER Manufacturer.
 - For NCR / NON-CONFORMANCE REPORT: title AND subject MUST be the Title / Subject cell (example: "Pouring substandard/rejected concrete for precast stormwater/drainage gullies"). NEVER use Project, Client, Consultant, or Contractor as subject.
 - For MATERIAL SUBMITTAL: description MUST be the Description column material text. Stop before Manu/Supplier. Do NOT use Contract Title / Project as subject when Description exists. Do NOT prefix reference_no with SERIES.
 - NEVER put Project / Client / Consultant / Contractor values into title, description, or subject.
@@ -324,7 +324,7 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - RFI Title / Subject → "PA13 Zone 1 – Clarification for Type of kerb…"
   - MIR description="Picnic table Round"
   - Shop Drawing Submittal → reference_no=PSE20241028-EHV-SD-HLS-0004 (Ref. No), subject="Shop Drawings for Hardscape Shade Structure Layouts" (Number & Title). NOT EHLD-PSE-SD-HL-SST-001.
-  - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.)
+  - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.), subject="Steel Reinforcement" (Material:). NOT APPROVAL Reference, NOT project title.
   - Standalone drawing title block → reference_no=EHLD-PSE-SD-LD-EGL-001 from DRAWING NUMBER or COMPUTER FILE REFERENCE NUMBER EHLD-PSE-SD-LD-EGL-001.DWG (drop .DWG), subject="EXISTING GROUND LEVEL LAYOUT SHEET 01" (DRAWING TITLE). NOT EDEN-HILLS-001, NOT "Eden Hills Luxury Villas Development".
   - Letter → reference_no=700478-P2-S-LTR-0245 (Ref:), subject=Safety Observation Report No. 26. NOT Contract Ref ALJADA/MWC/519.
   - MIR → reference_no=MIR-TWR-LS-049 (Ref. No), subject="Material Inspection Request for Black Wash Sand". NOT Material Submittal Ref MS-TWR-ARCH-194.
@@ -452,6 +452,11 @@ PROMPT;
         }
         // Contract Ref (ALJADA/MWC/519) is not the letter Document Ref.
         if (DocumentFilenameParser::looksLikeContractReference($reference)) {
+            return '';
+        }
+        // APPROVAL Reference is not Reference No. on Material Approval forms.
+        if (preg_match('/^J\d+-ECC-|^[A-Z]\d{2,}-[A-Z]{2,}-MAR-/i', $reference)
+            && ! preg_match('/-(?:MAT|MIR|MTS|MST|SD|RFI|NCR|EMI)-/i', $reference)) {
             return '';
         }
         // Prefer MIR-… over linked Material Submittal Ref MS-… when both appear in the string.

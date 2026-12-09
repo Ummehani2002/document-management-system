@@ -1516,14 +1516,15 @@ class DocumentFilenameParser
                 $prefix = strtoupper(substr($text, max(0, $offset - 56), 56));
                 // Never take Material Submittal / Approval Submittal / Drawing Ref / Contract as Ref. No.
                 if (preg_match(
-                    '/(?:DRAWING|DWG|SPEC|BQ|COC|COMPUTER\s+FILE|FILE|CONTRACT|MATERIALS?\s+APPROVAL\s+SUBMITTAL|MATERIAL\s+SUBMITTAL)\s*$/i',
+                    '/(?:DRAWING|DWG|SPEC|BQ|COC|COMPUTER\s+FILE|FILE|CONTRACT|APPROVAL|MATERIALS?\s+APPROVAL\s+SUBMITTAL|MATERIAL\s+SUBMITTAL)\s*$/i',
                     trim($prefix)
                 )) {
                     continue;
                 }
                 if (preg_match('/Material\s+Submittal\s+Ref/i', $full)
                     || preg_match('/Materials?\s+Approval\s+Submittal\s+Ref/i', substr($text, max(0, $offset - 40), 80))
-                    || preg_match('/Contract\s+Ref/i', substr($text, max(0, $offset - 24), 40))) {
+                    || preg_match('/Contract\s+Ref/i', substr($text, max(0, $offset - 24), 40))
+                    || preg_match('/APPROVAL\s+Reference/i', substr($text, max(0, $offset - 28), 48))) {
                     continue;
                 }
                 $raw = preg_replace('/\s+/', '', trim((string) $m[1][0])) ?? '';
@@ -1560,8 +1561,13 @@ class DocumentFilenameParser
             return false;
         }
 
-        // Explicit secondary field values: MS-TWR-ARCH-194 on an MIR form.
-        return (bool) preg_match('/^(?:MS|MAS|MTS|MAT)-/i', $value)
+        // Linked MS-/MAS- on an MIR form — not PSE…-MAT-… Material Approval Reference No.
+        if (preg_match('/^(?:PSE|DHE|PIC|AMA|EHLD|[A-Z]{2,6}\d*)-/i', $value)
+            && preg_match('/-(?:MAT|MTS|MIR|SD)-/i', $value)) {
+            return false;
+        }
+
+        return (bool) preg_match('/^(?:MS|MAS)-[A-Z0-9]/i', $value)
             && ! preg_match('/^(?:MIR|WIR|RFI|NCR|EMI|LTR)-/i', $value);
     }
 
@@ -2076,6 +2082,12 @@ class DocumentFilenameParser
             return $fromEiSubject;
         }
 
+        // MATERIAL APPROVAL: Material: field is Subject (e.g. Steel Reinforcement).
+        $fromMatApproval = self::extractMaterialApprovalMaterialField($normalized);
+        if ($fromMatApproval !== '') {
+            return $fromMatApproval;
+        }
+
         // Form-specific boxes win over later checklist rows and boilerplate paragraphs.
         // Drawing Title first so shop-drawing title blocks are not filled with PROJECT/KEY PLAN.
         $fromDrawingTitle = self::extractDrawingTitleField($normalized);
@@ -2220,6 +2232,42 @@ class DocumentFilenameParser
         }
 
         return '';
+    }
+
+    /**
+     * MATERIAL APPROVAL form: Subject = Material: value (Steel Reinforcement).
+     */
+    protected static function extractMaterialApprovalMaterialField(string $normalized): string
+    {
+        if (! preg_match('/MATERIAL\s+APPROVAL\b/i', $normalized)) {
+            return '';
+        }
+
+        if (! preg_match(
+            '/(?:^|\n)\s*Material\s*[:\-]?\s*([^\n]{3,120})/i',
+            $normalized,
+            $m
+        )) {
+            return '';
+        }
+
+        $value = trim(preg_replace('/\s+/', ' ', (string) $m[1]) ?? '');
+        $value = preg_replace(
+            '/\s*(?:Manufacturer|Local\s+Supplier|APPROVAL\s+Reference|BoQ\s+References?|Further\s+Comments|Discipline|Date\s+Issued).*$/i',
+            '',
+            $value
+        ) ?? $value;
+        $value = trim($value, " \t-–:|");
+        if ($value === ''
+            || self::isJunkSubject($value)
+            || self::isGenericFormLabel($value)
+            || self::looksLikeProjectHeaderSubject($value)
+            || preg_match('/^MATERIAL\s+APPROVAL$/i', $value)
+            || preg_match('/WASL\s+GATE|JOGGING|CYCLING\s+TRACK/i', $value)) {
+            return '';
+        }
+
+        return $value;
     }
 
     /**
