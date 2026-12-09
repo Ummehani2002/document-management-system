@@ -739,8 +739,12 @@
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            padding: 14px 16px 12px;
+            padding: 16px 18px 12px;
             box-sizing: border-box;
+            border: 1px solid #edebe9;
+            border-radius: 10px;
+            box-shadow: none;
+            background: #fff;
         }
 
         body.dms-search-shell .folder-blocks-main:not([hidden]) {
