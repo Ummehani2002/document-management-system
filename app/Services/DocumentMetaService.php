@@ -42,27 +42,34 @@ class DocumentMetaService
 
         $revision = self::rememberRevision($document, $storedRef);
 
-        // Blank Subject: always take Title/Subject text from the filename when present.
-        if ($storedSubject === null && ! $document->metaIsManuallyReviewed()) {
+        // Blank Reference and/or Subject: seed from filename (e.g. PSE…-MAT-HLS-0001- B (2).pdf).
+        if (($storedRef === null || $storedSubject === null) && ! $document->metaIsManuallyReviewed()) {
             try {
                 $fromName = DocumentFilenameParser::extractReferenceAndSubject(
                     null,
                     (string) $document->file_name
                 );
-                $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));
-                if ($nameSubject !== null && ! DocumentFilenameParser::isUnusableSubject($nameSubject)) {
-                    $document->subject = mb_substr($nameSubject, 0, 1000);
-                    $storedSubject = $nameSubject;
-                    if ($storedRef === null) {
-                        $nameRef = self::normalizeStored((string) ($fromName['reference_no'] ?? ''));
-                        if ($nameRef !== null) {
-                            $document->reference_no = mb_substr($nameRef, 0, 255);
-                            $storedRef = $nameRef;
-                        }
+                $dirtySeed = false;
+                if ($storedRef === null) {
+                    $nameRef = self::normalizeStored((string) ($fromName['reference_no'] ?? ''));
+                    if ($nameRef !== null
+                        && ! preg_match('/-WTRAN-|-EMPI-/i', $nameRef)
+                        && ! DocumentFilenameParser::looksLikeContractReference($nameRef)) {
+                        $document->reference_no = mb_substr($nameRef, 0, 255);
+                        $storedRef = $nameRef;
+                        $dirtySeed = true;
                     }
-                    if ($document->exists) {
-                        $document->save();
+                }
+                if ($storedSubject === null) {
+                    $nameSubject = self::normalizeStored((string) ($fromName['subject'] ?? ''));
+                    if ($nameSubject !== null && ! DocumentFilenameParser::isUnusableSubject($nameSubject)) {
+                        $document->subject = mb_substr($nameSubject, 0, 1000);
+                        $storedSubject = $nameSubject;
+                        $dirtySeed = true;
                     }
+                }
+                if ($dirtySeed && $document->exists) {
+                    $document->save();
                 }
             } catch (\Throwable $e) {
                 self::reportQuietly($e);

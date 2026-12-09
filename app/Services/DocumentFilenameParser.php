@@ -3043,6 +3043,10 @@ class DocumentFilenameParser
         if (preg_match('/^MATERIAL\s+SUBMITTAL$/i', $value)) {
             return true;
         }
+        // Material Approval chrome mistaken for Subject.
+        if (preg_match('/^(?:APPROVAL|MATERIAL\s+APPROVAL|REFERENCE|REFERENCE\s+NO\.?)$/i', $value)) {
+            return true;
+        }
         if (preg_match('/^(?:raised\s+by|contractor(?:\'s)?\s+auth)/i', $value)) {
             return true;
         }
@@ -3223,6 +3227,20 @@ class DocumentFilenameParser
         // Drawing issue/status tails: 31076[AA](A), 0001[C4], 11077[CO] (B).
         $name = preg_replace('/\s*\[[A-Z0-9]{1,4}\](?:\s*\([A-Z0-9]{1,4}\))?\s*$/iu', '', $name) ?? $name;
         $name = trim($name);
+        // PSE20241019-PRS-MAT-HLS-0001- B (2) → strip copy + issue letter, keep register.
+        $name = preg_replace('/\s*\(\d+\)\s*$/u', '', $name) ?? $name;
+        $name = preg_replace('/[\s\-_]+[A-Z]\d?\s*$/iu', '', $name) ?? $name;
+        $name = preg_replace('/-\s+[A-Z]\d?\s*$/iu', '', $name) ?? $name;
+        $name = trim($name, " \t-_");
+
+        // Register-only Material Approval / MAT / MIR names (no subject text in filename).
+        if (preg_match(
+            '/^((?:[A-Z0-9]+-){2,}(?:MAT|MTS|MAR|MIR|MST|MET|SD|SDR|NCR|RFI|WIR|EMI)(?:-[A-Z0-9]+)*-\d+)$/iu',
+            $name,
+            $m
+        )) {
+            return ['reference_no' => strtoupper(trim((string) $m[1])), 'subject' => ''];
+        }
 
         // EI / EMI attachment: 1TB02012-012C20-AMA-EMI-CM-0002-C0_Employer's Instruction_…
         // Keep trailing -C0 / -C1 as part of the document reference (not WTRAN).
