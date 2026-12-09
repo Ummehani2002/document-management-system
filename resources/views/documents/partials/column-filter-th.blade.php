@@ -1,6 +1,7 @@
 @php
     $filterKey = $filterKey ?? null;
     $sortKey = $sortKey ?? null;
+    $colClass = trim((string) ($colClass ?? ''));
     $filterValue = $filterKey ? trim((string) request($filterKey, '')) : '';
     $currentSort = trim((string) request('sort', ''));
     $currentDir = strtolower(trim((string) request('dir', 'asc'))) === 'desc' ? 'desc' : 'asc';
@@ -9,7 +10,7 @@
     $isActive = $isSorted || $isFiltered;
     $menuId = 'dms-col-menu-'.($sortKey ?: $filterKey ?: uniqid('col'));
 @endphp
-<th class="dms-col-filterable{{ $isActive ? ' is-active' : '' }}">
+<th class="dms-col-filterable{{ $isActive ? ' is-active' : '' }}{{ $colClass !== '' ? ' '.$colClass : '' }}">
     <button
         type="button"
         class="dms-col-menu-trigger{{ $isActive ? ' is-active' : '' }}"

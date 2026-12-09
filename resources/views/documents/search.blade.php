@@ -22,6 +22,59 @@
 @endif
 
 <style>
+    .dms-grid-table.dms-search-grid {
+        min-width: 2100px;
+        table-layout: fixed;
+    }
+
+    .dms-search-grid .col-name {
+        width: 22%;
+        min-width: 360px;
+    }
+
+    .dms-search-grid .col-reference {
+        width: 14%;
+        min-width: 220px;
+    }
+
+    .dms-search-grid .col-revision {
+        width: 6%;
+        min-width: 100px;
+    }
+
+    .dms-search-grid .col-subject {
+        width: 18%;
+        min-width: 300px;
+    }
+
+    .dms-search-grid .col-folder {
+        width: 10%;
+        min-width: 160px;
+    }
+
+    .dms-search-grid .col-project {
+        width: 16%;
+        min-width: 260px;
+    }
+
+    .dms-search-grid .col-modified {
+        width: 9%;
+        min-width: 150px;
+    }
+
+    .dms-search-grid .col-modified-by {
+        width: 9%;
+        min-width: 140px;
+    }
+
+    .dms-search-grid .dms-file-cell > span:last-child,
+    .dms-search-grid .doc-subject-cell,
+    .dms-search-grid .col-project,
+    .dms-search-grid .col-reference {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
     .dms-col-filterable {
         position: relative;
     }
@@ -949,21 +1002,21 @@
             <section>
                 @include('documents.partials.bulk-toolbar')
                 <div class="card dms-grid-wrap" style="margin-top: 0;">
-                    <table class="dms-grid-table min-w-lg">
+                    <table class="dms-grid-table dms-search-grid min-w-xl">
                         <thead>
                             <tr>
                                 <th class="bulk-col"><input type="checkbox" class="bulk-select-all" aria-label="Select all documents"></th>
-                                @include('documents.partials.column-filter-th', ['label' => 'Name', 'filterKey' => 'filter_name', 'sortKey' => 'name'])
-                                @include('documents.partials.column-filter-th', ['label' => 'Reference No', 'filterKey' => 'filter_reference', 'sortKey' => 'reference'])
-                                @include('documents.partials.column-filter-th', ['label' => 'Revision No', 'filterKey' => 'filter_revision', 'sortKey' => 'revision'])
-                                @include('documents.partials.column-filter-th', ['label' => 'Subject', 'filterKey' => 'filter_subject', 'sortKey' => 'subject'])
-                                <th>Project Discipline</th>
-                                @include('documents.partials.column-filter-th', ['label' => 'Project Number', 'filterKey' => 'filter_project', 'sortKey' => 'project'])
-                                <th>Project Name</th>
-                                <th>Project Client</th>
-                                <th>Project Consultant</th>
-                                @include('documents.partials.column-filter-th', ['label' => 'Modified', 'sortKey' => 'modified'])
-                                @include('documents.partials.column-filter-th', ['label' => 'Modified By', 'sortKey' => 'modified_by'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Name', 'filterKey' => 'filter_name', 'sortKey' => 'name', 'colClass' => 'col-name'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Reference No', 'filterKey' => 'filter_reference', 'sortKey' => 'reference', 'colClass' => 'col-reference'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Revision No', 'filterKey' => 'filter_revision', 'sortKey' => 'revision', 'colClass' => 'col-revision'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Subject', 'filterKey' => 'filter_subject', 'sortKey' => 'subject', 'colClass' => 'col-subject'])
+                                <th class="col-folder">Project Discipline</th>
+                                @include('documents.partials.column-filter-th', ['label' => 'Project Number', 'filterKey' => 'filter_project', 'sortKey' => 'project', 'colClass' => 'col-project'])
+                                <th class="col-project">Project Name</th>
+                                <th class="col-project">Project Client</th>
+                                <th class="col-project">Project Consultant</th>
+                                @include('documents.partials.column-filter-th', ['label' => 'Modified', 'sortKey' => 'modified', 'colClass' => 'col-modified'])
+                                @include('documents.partials.column-filter-th', ['label' => 'Modified By', 'sortKey' => 'modified_by', 'colClass' => 'col-modified-by'])
                                 <th class="text-center" style="width: 48px;"></th>
                             </tr>
                         </thead>
@@ -977,7 +1030,7 @@
                                 @endphp
                                 <tr>
                                     <td class="bulk-col"><input type="checkbox" class="bulk-select" value="{{ $doc->id }}" aria-label="Select {{ $doc->file_name }}"></td>
-                                    <td>
+                                    <td class="col-name">
                                         @php $ext = strtolower(pathinfo((string) $doc->file_name, PATHINFO_EXTENSION) ?: 'pdf'); @endphp
                                         <div class="dms-file-cell">
                                             <span class="dms-file-icon dms-file-icon-{{ $ext === 'pdf' ? 'pdf' : 'file' }}" aria-hidden="true">{{ strtoupper($ext === 'pdf' ? 'PDF' : substr($ext, 0, 3)) }}</span>
@@ -994,10 +1047,10 @@
                                             </span>
                                         </div>
                                     </td>
-                                    <td class="doc-ref-cell" data-doc-id="{{ $doc->id }}">{{ $referenceNo }}</td>
-                                    <td class="doc-rev-cell" data-doc-id="{{ $doc->id }}">{{ $revisionNo }}</td>
+                                    <td class="doc-ref-cell col-reference" data-doc-id="{{ $doc->id }}">{{ $referenceNo }}</td>
+                                    <td class="doc-rev-cell col-revision" data-doc-id="{{ $doc->id }}">{{ $revisionNo }}</td>
                                     <td
-                                        class="doc-subject-cell"
+                                        class="doc-subject-cell col-subject"
                                         data-doc-id="{{ $doc->id }}"
                                         data-file-name="{{ $doc->file_name }}"
                                         @if(
@@ -1015,13 +1068,13 @@
                                             data-ocr-url="{{ route('documents.ocr-text', ['id' => $doc->id]) }}"
                                         @endif
                                     >{{ $subject }}</td>
-                                    <td>{{ $doc->discipline ?: '—' }}</td>
-                                    <td>{{ $doc->project?->project_number ?? '—' }}</td>
-                                    <td>{{ $doc->project?->project_name ?? '—' }}</td>
-                                    <td>{{ $doc->project?->client_name ?? '—' }}</td>
-                                    <td>{{ $doc->project?->consultant ?? '—' }}</td>
-                                    <td>{{ format_model_datetime($doc, 'updated_at') }}</td>
-                                    <td>{{ $doc->modifiedBy?->name ?? ($doc->modifiedBy?->username ?? '—') }}</td>
+                                    <td class="col-folder">{{ $doc->discipline ?: '—' }}</td>
+                                    <td class="col-project">{{ $doc->project?->project_number ?? '—' }}</td>
+                                    <td class="col-project">{{ $doc->project?->project_name ?? '—' }}</td>
+                                    <td class="col-project">{{ $doc->project?->client_name ?? '—' }}</td>
+                                    <td class="col-project">{{ $doc->project?->consultant ?? '—' }}</td>
+                                    <td class="col-modified">{{ format_model_datetime($doc, 'updated_at') }}</td>
+                                    <td class="col-modified-by">{{ $doc->modifiedBy?->name ?? ($doc->modifiedBy?->username ?? '—') }}</td>
                                     <td class="text-center">
                                         <div class="doc-actions-menu">
                                             <button
@@ -1144,18 +1197,18 @@
     @else
         @include('documents.partials.bulk-toolbar')
         <div class="card dms-grid-wrap" style="margin-top: 0;">
-            <table class="dms-grid-table min-w-lg">
+            <table class="dms-grid-table dms-search-grid min-w-xl">
                 <thead>
                     <tr>
                         <th class="bulk-col"><input type="checkbox" class="bulk-select-all" aria-label="Select all documents"></th>
-                        @include('documents.partials.column-filter-th', ['label' => 'Name', 'filterKey' => 'filter_name', 'sortKey' => 'name'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Reference No', 'filterKey' => 'filter_reference', 'sortKey' => 'reference'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Revision No', 'filterKey' => 'filter_revision', 'sortKey' => 'revision'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Subject', 'filterKey' => 'filter_subject', 'sortKey' => 'subject'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Folder', 'filterKey' => 'filter_folder', 'sortKey' => 'folder'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Project', 'filterKey' => 'filter_project', 'sortKey' => 'project'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Modified', 'sortKey' => 'modified'])
-                        @include('documents.partials.column-filter-th', ['label' => 'Modified By', 'sortKey' => 'modified_by'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Name', 'filterKey' => 'filter_name', 'sortKey' => 'name', 'colClass' => 'col-name'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Reference No', 'filterKey' => 'filter_reference', 'sortKey' => 'reference', 'colClass' => 'col-reference'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Revision No', 'filterKey' => 'filter_revision', 'sortKey' => 'revision', 'colClass' => 'col-revision'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Subject', 'filterKey' => 'filter_subject', 'sortKey' => 'subject', 'colClass' => 'col-subject'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Folder', 'filterKey' => 'filter_folder', 'sortKey' => 'folder', 'colClass' => 'col-folder'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Project', 'filterKey' => 'filter_project', 'sortKey' => 'project', 'colClass' => 'col-project'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Modified', 'sortKey' => 'modified', 'colClass' => 'col-modified'])
+                        @include('documents.partials.column-filter-th', ['label' => 'Modified By', 'sortKey' => 'modified_by', 'colClass' => 'col-modified-by'])
                         <th style="text-align: center; width: 48px;"></th>
                     </tr>
                 </thead>
@@ -1169,7 +1222,7 @@
                         @endphp
                         <tr>
                             <td class="bulk-col"><input type="checkbox" class="bulk-select" value="{{ $doc->id }}" aria-label="Select {{ $doc->file_name }}"></td>
-                            <td>
+                            <td class="col-name">
                                 @php $ext = strtolower(pathinfo((string) $doc->file_name, PATHINFO_EXTENSION) ?: 'pdf'); @endphp
                                 <div class="dms-file-cell">
                                     <span class="dms-file-icon dms-file-icon-{{ $ext === 'pdf' ? 'pdf' : 'file' }}" aria-hidden="true">{{ strtoupper($ext === 'pdf' ? 'PDF' : substr($ext, 0, 3)) }}</span>
@@ -1186,10 +1239,10 @@
                                     </span>
                                 </div>
                             </td>
-                            <td class="doc-ref-cell" data-doc-id="{{ $doc->id }}">{{ $referenceNo }}</td>
-                            <td class="doc-rev-cell" data-doc-id="{{ $doc->id }}">{{ $revisionNo }}</td>
+                            <td class="doc-ref-cell col-reference" data-doc-id="{{ $doc->id }}">{{ $referenceNo }}</td>
+                            <td class="doc-rev-cell col-revision" data-doc-id="{{ $doc->id }}">{{ $revisionNo }}</td>
                             <td
-                                class="doc-subject-cell"
+                                class="doc-subject-cell col-subject"
                                 data-doc-id="{{ $doc->id }}"
                                 data-file-name="{{ $doc->file_name }}"
                                 @if(
@@ -1207,10 +1260,10 @@
                                     data-ocr-url="{{ route('documents.ocr-text', ['id' => $doc->id]) }}"
                                 @endif
                             >{{ $subject }}</td>
-                            <td class="doc-folder-cell" data-doc-id="{{ $doc->id }}">{{ $doc->display_folder }}</td>
-                            <td>{{ $doc->project?->project_number ?? '—' }}@if($doc->project) — {{ $doc->project->project_name }}@endif</td>
-                            <td>{{ format_model_datetime($doc, 'updated_at') }}</td>
-                            <td>{{ $doc->modifiedBy?->name ?? ($doc->modifiedBy?->username ?? '—') }}</td>
+                            <td class="doc-folder-cell col-folder" data-doc-id="{{ $doc->id }}">{{ $doc->display_folder }}</td>
+                            <td class="col-project">{{ $doc->project?->project_number ?? '—' }}@if($doc->project) — {{ $doc->project->project_name }}@endif</td>
+                            <td class="col-modified">{{ format_model_datetime($doc, 'updated_at') }}</td>
+                            <td class="col-modified-by">{{ $doc->modifiedBy?->name ?? ($doc->modifiedBy?->username ?? '—') }}</td>
                             <td style="text-align: center;">
                                 <div class="doc-actions-menu">
                                     <button
