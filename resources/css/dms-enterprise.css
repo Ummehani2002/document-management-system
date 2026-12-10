@@ -165,6 +165,25 @@ body.dms-search-shell .main-content .container {
     box-shadow: none !important;
 }
 
+.main-content button.dms-col-menu-item,
+.main-content .dms-col-menu-item {
+    background: transparent !important;
+    color: #fff !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.main-content button.dms-col-menu-item:hover,
+.main-content .dms-col-menu-item:hover {
+    background: #163a66 !important;
+    color: #fff !important;
+    box-shadow: none !important;
+}
+
+.main-content button.dash-tab {
+    color: #fff !important;
+}
+
 .dms-btn-secondary {
     background: #fff !important;
     color: #0f172a !important;

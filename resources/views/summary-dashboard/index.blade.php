@@ -218,28 +218,35 @@
             padding: 0 12px;
         }
 
-        .dash-tab {
+        .dash-tab,
+        .main-content button.dash-tab {
             appearance: none;
-            border: none;
-            background: transparent;
-            color: #64748b;
+            border: none !important;
+            background: #0b1f3a !important;
+            color: #fff !important;
             font: inherit;
             font-size: 0.95rem;
-            font-weight: 500;
-            padding: 14px 18px;
+            font-weight: 600 !important;
+            padding: 12px 18px !important;
             cursor: pointer;
-            border-bottom: 3px solid transparent;
-            margin-bottom: -1px;
+            border-bottom: 3px solid transparent !important;
+            margin: 6px 4px !important;
+            border-radius: 8px !important;
+            box-shadow: none !important;
         }
 
-        .dash-tab:hover {
-            color: #0b1f3a;
+        .dash-tab:hover,
+        .main-content button.dash-tab:hover {
+            color: #fff !important;
+            background: #163a66 !important;
+            box-shadow: none !important;
         }
 
-        .dash-tab.is-active {
-            color: #0b1f3a;
-            border-bottom-color: #3b82f6;
-            background: #fff;
+        .dash-tab.is-active,
+        .main-content button.dash-tab.is-active {
+            color: #fff !important;
+            border-bottom-color: transparent !important;
+            background: #1d4ed8 !important;
         }
 
         .dash-tab-panel {

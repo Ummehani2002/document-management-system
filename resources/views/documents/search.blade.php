@@ -448,49 +448,58 @@
         z-index: 20;
         width: 220px;
         padding: 6px 0;
-        background: #fff;
-        border: 1px solid #e1dfdd;
-        border-radius: 4px;
-        box-shadow: 0 6.4px 14.4px rgba(0, 0, 0, 0.13), 0 1.2px 3.6px rgba(0, 0, 0, 0.11);
+        background: #0b1f3a;
+        border: 1px solid #163a66;
+        border-radius: 8px;
+        box-shadow: 0 6.4px 14.4px rgba(0, 0, 0, 0.22), 0 1.2px 3.6px rgba(0, 0, 0, 0.16);
         text-align: left;
         font-weight: 400;
         text-transform: none;
         letter-spacing: normal;
-        color: #323130;
+        color: #fff;
     }
 
     .dms-col-filter-menu.is-open {
         display: block;
     }
 
-    .dms-col-menu-item {
+    .dms-col-menu-item,
+    .main-content .dms-col-menu-item,
+    .main-content button.dms-col-menu-item {
         display: block;
         width: 100%;
         margin: 0;
-        padding: 8px 14px;
-        border: none;
-        background: transparent;
-        color: #323130;
-        font-size: 0.85rem;
+        padding: 8px 14px !important;
+        border: none !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        color: #fff !important;
+        font-size: 0.85rem !important;
+        font-weight: 500 !important;
         text-align: left;
         cursor: pointer;
+        box-shadow: none !important;
     }
 
-    .dms-col-menu-item:hover {
-        background: #f3f2f1;
+    .dms-col-menu-item:hover,
+    .main-content .dms-col-menu-item:hover,
+    .main-content button.dms-col-menu-item:hover {
+        background: #163a66 !important;
+        color: #fff !important;
+        box-shadow: none !important;
     }
 
     .dms-col-menu-divider {
         height: 1px;
         margin: 6px 0;
-        background: #edebe9;
+        background: rgba(255, 255, 255, 0.18);
     }
 
     .dms-col-menu-section-label {
         padding: 6px 14px 4px;
         font-size: 0.72rem;
         font-weight: 600;
-        color: #605e5c;
+        color: rgba(255, 255, 255, 0.72);
         text-transform: uppercase;
         letter-spacing: 0.02em;
     }
@@ -499,7 +508,7 @@
         display: block;
         margin: 0 14px 6px;
         font-size: 0.75rem;
-        color: #605e5c;
+        color: rgba(255, 255, 255, 0.8);
     }
 
     .dms-col-filter-menu input {
@@ -507,14 +516,16 @@
         box-sizing: border-box;
         margin: 0 14px 10px;
         padding: 6px 8px;
-        border: 1px solid #8a8886;
-        border-radius: 2px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        border-radius: 4px;
+        background: #fff;
+        color: #0f172a;
         font-size: 0.85rem;
     }
 
     .dms-col-filter-menu input:focus {
         outline: none;
-        border-color: #0078d4;
+        border-color: #93c5fd;
     }
 
     .dms-col-filter-actions {
@@ -524,24 +535,28 @@
         padding: 0 14px 8px;
     }
 
-    .dms-col-filter-actions button {
+    .dms-col-filter-actions button,
+    .main-content .dms-col-filter-actions button {
         margin: 0;
-        padding: 4px 12px;
-        border-radius: 2px;
+        padding: 4px 12px !important;
+        border-radius: 4px !important;
         font-size: 0.8rem;
         cursor: pointer;
+        box-shadow: none !important;
     }
 
-    .dms-col-filter-actions .dms-filter-clear {
-        background: #fff;
-        border: 1px solid #8a8886;
-        color: #323130;
+    .dms-col-filter-actions .dms-filter-clear,
+    .main-content .dms-col-filter-actions .dms-filter-clear {
+        background: transparent !important;
+        border: 1px solid rgba(255, 255, 255, 0.35) !important;
+        color: #fff !important;
     }
 
-    .dms-col-filter-actions .dms-filter-apply {
-        background: #0b1f3a;
-        border: 1px solid #0b1f3a;
-        color: #fff;
+    .dms-col-filter-actions .dms-filter-apply,
+    .main-content .dms-col-filter-actions .dms-filter-apply {
+        background: #2563eb !important;
+        border: 1px solid #2563eb !important;
+        color: #fff !important;
     }
 
     .doc-actions-menu {
