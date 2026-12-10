@@ -2,6 +2,7 @@
     $filterKey = $filterKey ?? null;
     $sortKey = $sortKey ?? null;
     $colClass = trim((string) ($colClass ?? ''));
+    $alignCol = $alignCol ?? ($colClass !== '' ? $colClass : null);
     $filterValue = $filterKey ? trim((string) request($filterKey, '')) : '';
     $currentSort = trim((string) request('sort', ''));
     $currentDir = strtolower(trim((string) request('dir', 'asc'))) === 'desc' ? 'desc' : 'asc';
@@ -10,7 +11,7 @@
     $isActive = $isSorted || $isFiltered;
     $menuId = 'dms-col-menu-'.($sortKey ?: $filterKey ?: uniqid('col'));
 @endphp
-<th class="dms-col-filterable{{ $isActive ? ' is-active' : '' }}{{ $colClass !== '' ? ' '.$colClass : '' }}">
+<th class="dms-col-filterable{{ $isActive ? ' is-active' : '' }}{{ $colClass !== '' ? ' '.$colClass : '' }}"@if($alignCol) data-align-col="{{ $alignCol }}"@endif>
     <button
         type="button"
         class="dms-col-menu-trigger{{ $isActive ? ' is-active' : '' }}"
@@ -61,6 +62,22 @@
                 <button type="button" class="dms-filter-clear" data-filter-clear="{{ $filterKey }}">Clear</button>
                 <button type="button" class="dms-filter-apply" data-filter-apply="{{ $filterKey }}">Apply</button>
             </div>
+        @endif
+
+        @if($alignCol)
+            @if($sortKey || $filterKey)
+                <div class="dms-col-menu-divider" role="separator"></div>
+            @endif
+            <div class="dms-col-menu-section-label">Align</div>
+            <button type="button" class="dms-col-menu-item" role="menuitem" data-align-set="left" data-align-col="{{ $alignCol }}">
+                Align left
+            </button>
+            <button type="button" class="dms-col-menu-item" role="menuitem" data-align-set="center" data-align-col="{{ $alignCol }}">
+                Align center
+            </button>
+            <button type="button" class="dms-col-menu-item" role="menuitem" data-align-set="right" data-align-col="{{ $alignCol }}">
+                Align right
+            </button>
         @endif
     </div>
 </th>

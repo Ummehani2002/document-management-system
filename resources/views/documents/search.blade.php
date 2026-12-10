@@ -389,6 +389,34 @@
         line-height: 1.4;
     }
 
+    .dms-search-grid th.align-left,
+    .dms-search-grid td.align-left {
+        text-align: left !important;
+    }
+
+    .dms-search-grid th.align-center,
+    .dms-search-grid td.align-center {
+        text-align: center !important;
+    }
+
+    .dms-search-grid th.align-right,
+    .dms-search-grid td.align-right {
+        text-align: right !important;
+    }
+
+    .dms-search-grid th.align-center .dms-col-menu-trigger,
+    .dms-search-grid th.align-right .dms-col-menu-trigger {
+        width: 100%;
+    }
+
+    .dms-search-grid th.align-center .dms-col-menu-trigger {
+        justify-content: center;
+    }
+
+    .dms-search-grid th.align-right .dms-col-menu-trigger {
+        justify-content: flex-end;
+    }
+
     .dms-search-grid tbody tr[id^="preview-row-"] td {
         background: #faf9f8 !important;
         box-shadow: none !important;
@@ -2561,7 +2589,54 @@
         });
     }
 
+    var ALIGN_STORAGE_KEY = 'dms-search-col-align';
+    var ALIGN_CLASSES = ['align-left', 'align-center', 'align-right'];
+
+    function readAlignPrefs() {
+        try {
+            var raw = localStorage.getItem(ALIGN_STORAGE_KEY);
+            var parsed = raw ? JSON.parse(raw) : {};
+            return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function writeAlignPrefs(prefs) {
+        try {
+            localStorage.setItem(ALIGN_STORAGE_KEY, JSON.stringify(prefs));
+        } catch (e) {}
+    }
+
+    function applyColumnAlign(colClass, align) {
+        if (!colClass || ALIGN_CLASSES.indexOf('align-' + align) === -1) return;
+        document.querySelectorAll('.dms-search-grid .' + colClass).forEach(function (el) {
+            ALIGN_CLASSES.forEach(function (cls) { el.classList.remove(cls); });
+            el.classList.add('align-' + align);
+        });
+    }
+
+    function restoreColumnAlignments() {
+        var prefs = readAlignPrefs();
+        Object.keys(prefs).forEach(function (colClass) {
+            applyColumnAlign(colClass, prefs[colClass]);
+        });
+    }
+
+    function setColumnAlign(colClass, align) {
+        var prefs = readAlignPrefs();
+        if (align === 'left') {
+            delete prefs[colClass];
+        } else {
+            prefs[colClass] = align;
+        }
+        writeAlignPrefs(prefs);
+        applyColumnAlign(colClass, align);
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        restoreColumnAlignments();
+
         document.querySelectorAll('[data-col-menu-toggle]').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
                 e.preventDefault();
@@ -2595,6 +2670,17 @@
                 e.preventDefault();
                 e.stopPropagation();
                 clearSort();
+            });
+        });
+
+        document.querySelectorAll('[data-align-set]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var colClass = btn.getAttribute('data-align-col');
+                var align = btn.getAttribute('data-align-set') || 'left';
+                setColumnAlign(colClass, align);
+                closeAllColumnMenus();
             });
         });
 
