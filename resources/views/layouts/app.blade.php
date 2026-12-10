@@ -32,6 +32,7 @@
             --sidebar-active: #dbeafe;
             --header-top-h: 56px;
             --header-nav-h: 48px;
+            --header-total-h: calc(var(--header-top-h) + var(--header-nav-h));
         }
 
         html, body {
@@ -43,11 +44,13 @@
             font-family: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
             background: var(--bg-page);
             margin: 0;
+            padding-top: var(--header-total-h);
             color: var(--text);
             font-size: 14px;
             font-weight: 400;
             line-height: 1.5;
             -webkit-font-smoothing: antialiased;
+            box-sizing: border-box;
         }
 
         h1, h2, h3, h4, h5, h6 {
@@ -76,10 +79,13 @@
         .dms-header {
             background: var(--navy);
             color: #fff;
-            position: sticky;
+            position: fixed;
             top: 0;
-            z-index: 100;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+            left: 0;
+            right: 0;
+            width: 100%;
+            z-index: 1000;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
             border-bottom: none;
         }
 
@@ -686,7 +692,7 @@
 
         .layout-row {
             display: flex;
-            min-height: calc(100vh - var(--header-top-h) - var(--header-nav-h));
+            min-height: calc(100vh - var(--header-total-h));
         }
 
         .layout-row.no-sidebar .main-content,
@@ -710,10 +716,12 @@
         body.dms-search-shell {
             overflow: hidden;
             height: 100vh;
+            padding-top: var(--header-total-h);
+            box-sizing: border-box;
         }
 
         body.dms-search-shell .layout-row {
-            height: calc(100vh - var(--header-top-h) - var(--header-nav-h));
+            height: calc(100vh - var(--header-total-h));
             min-height: 0;
             overflow: hidden;
         }
