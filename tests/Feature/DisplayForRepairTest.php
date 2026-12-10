@@ -230,3 +230,34 @@ test('displayFor replaces truncated morning OCR codes with the filename register
     expect($graphicMeta['revision_no'])->toBe('01');
     expect($graphicMeta['subject'])->toBe('PT-03 Graphic Paving. In-situ Concrete (STREETBOND SB120)');
 });
+
+test('displayFor replaces AI prompt-example Drawing No with shop drawing filename', function () {
+    $entity = Entity::create(['name' => 'Proscape']);
+    $project = Project::create([
+        'entity_id' => $entity->id,
+        'project_number' => 'PSE20231017',
+        'project_name' => 'Creek Beach',
+    ]);
+
+    $shop = Document::create([
+        'entity_id' => $entity->id,
+        'project_id' => $project->id,
+        'discipline' => 'CIVIL WORKS',
+        'document_type' => 'Shop Drawing',
+        'file_name' => 'EHLD-PSE-SD-HL-SST-002.pdf',
+        'file_path' => 'docs/ehld-ai-mismatch.pdf',
+        'reference_no' => 'PSE1008-WIM-SD-CL-DI-08',
+        'revision_no' => '02',
+        'subject' => 'SHADE STRUCTURE LAYOUT',
+        'meta_source' => 'ai',
+        'meta_confidence' => 0.92,
+        'needs_review' => false,
+        'ocr_text' => null,
+    ]);
+
+    $meta = DocumentMetaService::displayFor($shop->fresh());
+
+    expect($meta['reference_no'])->toBe('EHLD-PSE-SD-HL-SST-002');
+    expect($meta['subject'])->toBe('SHADE STRUCTURE LAYOUT');
+    expect($shop->fresh()->reference_no)->toBe('EHLD-PSE-SD-HL-SST-002');
+});

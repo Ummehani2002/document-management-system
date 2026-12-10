@@ -298,8 +298,8 @@ Rules for reference_no (EVERY document type — same rule always):
 - Shop Drawing Submittal: header Ref. No — NOT table DRAWING NO.
 - Email/Aconex cover: never WTRAN/EMPI; use attachment Document No when that is the filed document.
 - Material Submittal without Ref. No: Document No / Doc Trans No only.
-- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference from THIS sheet's title block only (example: PSE1008-WIM-SD-CL-DI-08). NEVER a sibling Drawing No from a key plan, revision cloud, or related-drawings list (example: PEE1006-WIM-SD-CL-048). NEVER invent WIN when the title block shows WIM — M and N are easy to confuse; copy Drawing No characters exactly.
-- revision_no MUST be the title-block field labeled Rev. / Rev / Revision next to Drawing No (example: 03). NEVER a revision from related drawings, NEVER filename guess alone when Rev. is visible, NEVER blank-filled as 00.
+- Standalone drawing sheet without Ref. No: Drawing Number or Computer File Reference from THIS sheet's title block only. NEVER a sibling Drawing No from a key plan, revision cloud, or related-drawings list. NEVER invent WIN when the title block shows WIM — M and N are easy to confuse; copy Drawing No characters exactly. NEVER copy sample Drawing Nos from this prompt.
+- revision_no MUST be the title-block field labeled Rev. / Rev / Revision next to Drawing No on THIS sheet. NEVER a revision from related drawings, NEVER filename guess alone when Rev. is visible, NEVER blank-filled as 00.
 
 Rules for description / title / contract_title / subject (EVERY document type):
 - Always fill the separate keys when those labels exist on THIS page. Read by FIELD NAME.
@@ -329,10 +329,10 @@ Rules for description / title / contract_title / subject (EVERY document type):
   - Material Submittal Description → "Material Submittal for 16 MM Compression fittings 600 series"
   - RFI Title / Subject → "PA13 Zone 1 – Clarification for Type of kerb…"
   - MIR description="Picnic table Round"
-  - Shop Drawing Submittal → reference_no=PSE20241028-EHV-SD-HLS-0004 (Ref. No), subject="Shop Drawings for Hardscape Shade Structure Layouts" (Number & Title). NOT EHLD-PSE-SD-HL-SST-001.
-  - MATERIAL APPROVAL → reference_no=PSE20241019-PRS-MAT-HLS-0001 (Reference No.), subject="Steel Reinforcement" (Material:). NOT APPROVAL Reference, NOT project title.
-  - CVI → folder=Confirmation Of Verbal Instruction, reference_no=PSE20241002-SOKOON-CVI-011 (CVI No.), subject="Additional of Trees in K006 Podium Level". NOT Engineers Instruction, NOT "39 ADDITIONAL TREES IN K006 FF".
-  - Standalone drawing title block → reference_no=PSE1008-WIM-SD-CL-DI-08 (Drawing No), revision_no=03 (Rev), subject="MACHINE ROOM SECTIONS & DETAILS 5/6" (DRAWING TITLE). NOT a sibling Drawing No like PEE1006-WIM-SD-CL-048, NOT Rev 00 from another cell, NOT EDEN-HILLS-001.
+  - Shop Drawing Submittal → reference_no from header Ref. No on THIS form; subject from Number & Title. NOT a nested sheet Drawing No (EHLD-… / title-block codes).
+  - MATERIAL APPROVAL → reference_no from Reference No. on THIS form; subject from Material:. NOT APPROVAL Reference, NOT project title.
+  - CVI → folder=Confirmation Of Verbal Instruction; reference_no from CVI No.; subject from Subject line. NOT Engineers Instruction, NOT stamp/cloud text.
+  - Standalone drawing title block → reference_no=THIS sheet's Drawing No only; revision_no=THIS sheet's Rev; subject=THIS sheet's DRAWING TITLE. NEVER a related-drawings / key-plan sibling code, NEVER Rev from another cell, NEVER a sample code from this prompt, NEVER project slugs like EDEN-HILLS-001.
   - Letter → reference_no=700478-P2-S-LTR-0245 (Ref:), subject=Safety Observation Report No. 26. NOT Contract Ref ALJADA/MWC/519.
   - MIR → reference_no=MIR-TWR-LS-049 (Ref. No), subject="Material Inspection Request for Black Wash Sand". NOT Material Submittal Ref MS-TWR-ARCH-194.
   - Email attachment packet: page1 AMA02012-WTRAN-180892 ignored; reference_no=1TB02012-012C20-AMA-EMI-CM-0002-C0 from attachment Document No / filename; subject from EI Subject row. NOT WTRAN.

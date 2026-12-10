@@ -482,6 +482,24 @@ class DocumentMetaService
             }
         }
 
+        // Shop drawing: AI/empty-OCR often keeps a sibling or prompt-example Drawing No
+        // (e.g. PSE1008-WIM-…) while the uploaded file is EHLD-PSE-SD-…. Filename wins.
+        if ($storedRef !== null
+            && preg_match('/(?:^|[-_\/])(?:SD|SDR|SDS)(?:[-_\/]|$)/i', $fileName)) {
+            $nameRef = self::normalizeStored((string) (
+                DocumentFilenameParser::extractReferenceAndSubject(null, $fileName)['reference_no'] ?? ''
+            ));
+            if ($nameRef !== null
+                && ! DocumentFilenameParser::referencesDifferOnlyByOcrConfusion($storedRef, $nameRef)
+                && ! DocumentFilenameParser::referencesAreSameDocument($storedRef, $nameRef)
+                && ! DocumentFilenameParser::referenceExtends($storedRef, $nameRef)
+                && ! DocumentFilenameParser::referenceExtends($nameRef, $storedRef)) {
+                $document->reference_no = mb_substr($nameRef, 0, 255);
+                $storedRef = $nameRef;
+                $dirty = true;
+            }
+        }
+
         // Material Submittal / Approval: replace Contract Title Subject with Material: name.
         if ($subjectNeedsRepair || ($storedSubject !== null && DocumentFilenameParser::looksLikeContractTitleSubject($storedSubject))) {
             $fromMaterial = self::normalizeStored(
