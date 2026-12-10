@@ -52,7 +52,7 @@
         flex: 0 0 auto;
         font-size: 0.8rem;
         font-weight: 600;
-        color: #0f766e;
+        color: #1d4ed8;
         text-decoration: none;
         white-space: nowrap;
     }
@@ -100,8 +100,8 @@
     .dms-search-chrome .search-form input[type="text"]:focus,
     .dms-search-chrome .search-form select:focus {
         outline: none;
-        border-color: #0d9488 !important;
-        box-shadow: 0 0 0 1px #0d9488 !important;
+        border-color: #2563eb !important;
+        box-shadow: 0 0 0 1px #2563eb !important;
     }
 
     .dms-search-chrome .search-form button[type="submit"] {
@@ -109,12 +109,12 @@
         padding: 7px 16px;
         margin: 0 !important;
         font-weight: 600;
-        background: #115e59;
+        background: #0b1f3a;
         min-height: 32px;
     }
 
     .dms-search-chrome .search-form button[type="submit"]:hover {
-        background: #0f766e;
+        background: #163a66;
     }
 
     .dms-search-chrome .search-form .dms-search-submit-wrap {
@@ -220,15 +220,19 @@
         position: sticky;
         top: 0;
         z-index: 6;
-        background: #fff !important;
-        color: #605e5c;
-        font-size: 0.78rem;
+        background: #f8fafc !important;
+        color: #334155 !important;
+        font-size: 0.8rem;
         font-weight: 600;
         letter-spacing: 0;
         text-transform: none;
-        padding: 10px 14px;
-        box-shadow: inset 0 -1px 0 #edebe9;
+        padding: 11px 14px;
+        box-shadow: inset 0 -1px 0 #e2e8f0;
         vertical-align: middle;
+    }
+
+    .dms-search-grid thead th .dms-col-menu-trigger {
+        color: #334155 !important;
     }
 
     .dms-search-grid thead th:has(.dms-col-filter-menu.is-open) {
@@ -237,8 +241,8 @@
 
     .dms-search-grid thead th.dms-col-filterable.is-active,
     .dms-search-grid thead th:has(.dms-col-menu-trigger.is-active) {
-        background: #f0fdfa !important;
-        color: #0f766e;
+        background: #eff6ff !important;
+        color: #1d4ed8 !important;
     }
 
     .dms-search-grid tbody td {
@@ -257,7 +261,7 @@
 
     .dms-search-grid tbody tr:hover td:first-child,
     .dms-search-grid tbody tr.bulk-row-selected > td:first-child {
-        box-shadow: inset 3px 0 0 #0d9488;
+        box-shadow: inset 3px 0 0 #2563eb;
     }
 
     .dms-search-grid .col-name {
@@ -319,8 +323,15 @@
     }
 
     .dms-search-grid .dms-file-cell a:hover {
-        color: #0f766e;
+        color: #1d4ed8;
         text-decoration: underline;
+    }
+
+    .dms-file-missing {
+        color: #b91c1c;
+        font-size: 0.78rem;
+        margin-top: 4px;
+        font-weight: 500;
     }
 
     .dms-search-grid .dms-file-cell > span:last-child,
@@ -375,8 +386,8 @@
     }
 
     .dms-col-menu-trigger.is-active {
-        color: #0f766e;
-        background: #f0fdfa;
+        color: #1d4ed8;
+        background: #eff6ff;
     }
 
     .dms-col-menu-label {
@@ -498,8 +509,8 @@
     }
 
     .dms-col-filter-actions .dms-filter-apply {
-        background: #115e59;
-        border: 1px solid #115e59;
+        background: #0b1f3a;
+        border: 1px solid #0b1f3a;
         color: #fff;
     }
 
@@ -1318,7 +1329,7 @@
                                                     <a href="{{ route('documents.view', ['id' => $doc->id]) }}" target="_blank" rel="noopener">{{ $doc->file_name }}</a>
                                                 @else
                                                     <span>{{ $doc->file_name }}</span>
-                                                    <div style="color:#b91c1c; font-size:0.8rem; margin-top:4px;">File unavailable in storage</div>
+                                                    <div class="dms-file-missing">File missing — re-upload this PDF to restore open/download</div>
                                                 @endif
                                                 @if(!empty($doc->needs_review))
                                                     <div class="dms-needs-review-badge" style="margin-top:4px; display:inline-block; padding:1px 6px; border-radius:2px; background:#fff3cd; color:#856404; font-size:0.72rem; font-weight:600;">Needs review</div>
@@ -1510,7 +1521,7 @@
                                             <a href="{{ route('documents.view', ['id' => $doc->id]) }}" target="_blank" rel="noopener">{{ $doc->file_name }}</a>
                                         @else
                                             <span>{{ $doc->file_name }}</span>
-                                            <div style="color:#b91c1c; font-size:0.8rem; margin-top:4px;">File unavailable in storage</div>
+                                            <div class="dms-file-missing">File missing — re-upload this PDF to restore open/download</div>
                                         @endif
                                         @if(!empty($doc->needs_review))
                                             <div class="dms-needs-review-badge" style="margin-top:4px; display:inline-block; padding:1px 6px; border-radius:2px; background:#fff3cd; color:#856404; font-size:0.72rem; font-weight:600;">Needs review</div>

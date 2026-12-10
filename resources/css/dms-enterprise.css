@@ -8,9 +8,9 @@
     --dms-radius-sm: 8px;
     --dms-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     --dms-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.03);
-    --dms-focus: 0 0 0 3px rgba(13, 148, 136, 0.22);
-    --dms-primary: #115e59;
-    --dms-primary-hover: #0f766e;
+    --dms-focus: 0 0 0 3px rgba(37, 99, 235, 0.22);
+    --dms-primary: #0b1f3a;
+    --dms-primary-hover: #163a66;
 }
 
 /* —— Page header —— */
@@ -118,7 +118,7 @@ body.dms-search-shell .main-content .container {
 .main-content select:focus,
 .main-content textarea:focus {
     outline: none;
-    border-color: #0d9488;
+    border-color: #2563eb;
     box-shadow: var(--dms-focus);
 }
 
@@ -138,7 +138,7 @@ body.dms-search-shell .main-content .container {
 .main-content button:hover,
 .main-content .btn-primary:hover {
     background: var(--dms-primary-hover);
-    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2);
+    box-shadow: 0 4px 12px rgba(11, 31, 58, 0.18);
 }
 
 .dms-btn-secondary {
@@ -177,15 +177,15 @@ body.dms-search-shell .main-content .container {
 
 .dms-mode-option:has(input:checked),
 .dms-mode-option.is-selected {
-    border-color: #0d9488;
-    background: #f0fdfa;
+    border-color: #2563eb;
+    background: #eff6ff;
     box-shadow: var(--dms-focus);
 }
 
 .dms-mode-option input {
     width: auto !important;
     margin: 0 !important;
-    accent-color: #0f766e;
+    accent-color: #1d4ed8;
 }
 
 .dms-mode-option strong {
@@ -311,9 +311,9 @@ body.dms-search-shell .main-content .container {
 /* —— Upload progress —— */
 #upload-progress {
     border-radius: var(--dms-radius-sm) !important;
-    border: 1px solid #99f6e4 !important;
-    background: #f0fdfa !important;
-    color: #115e59 !important;
+    border: 1px solid #bfdbfe !important;
+    background: #eff6ff !important;
+    color: #1e3a8a !important;
     font-weight: 500;
 }
 
@@ -352,7 +352,7 @@ body.dms-search-shell .main-content .container {
 }
 
 .dms-breadcrumb a {
-    color: #0f766e !important;
+    color: #1d4ed8 !important;
     text-decoration: none !important;
     font-weight: 500;
 }

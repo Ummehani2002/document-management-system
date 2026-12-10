@@ -11,13 +11,13 @@
 
     <style>
         :root {
-            --navy: #115e59;
-            --navy-hover: #0f766e;
-            --navy-soft: #0d9488;
-            --accent: #0d9488;
-            --accent-dark: #0f766e;
-            --gold: #0d9488;
-            --gold-dark: #0f766e;
+            --navy: #0b1f3a;
+            --navy-hover: #163a66;
+            --navy-soft: #1e4d7b;
+            --accent: #2563eb;
+            --accent-dark: #1d4ed8;
+            --gold: #2563eb;
+            --gold-dark: #1d4ed8;
             --green: #15803d;
             --green-soft: #dcfce7;
             --green-text: #166534;
@@ -29,7 +29,7 @@
             --sidebar-bg: #f8fafc;
             --sidebar-text: #334155;
             --sidebar-muted: #94a3b8;
-            --sidebar-active: #ccfbf1;
+            --sidebar-active: #dbeafe;
             --header-top-h: 56px;
             --header-nav-h: 48px;
         }
@@ -66,11 +66,11 @@
         }
 
         .main-content a {
-            color: #0f766e;
+            color: #1d4ed8;
         }
 
         .main-content a:hover {
-            color: #115e59;
+            color: #2563eb;
         }
 
         .dms-header {
@@ -277,8 +277,8 @@
             gap: 2px 0;
             min-height: var(--header-nav-h);
             padding: 0 16px;
-            background: #0f766e;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            background: #0a1a31;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
 
         .dms-nav-link {
@@ -317,8 +317,8 @@
             padding: 7px 14px !important;
             border-radius: 8px !important;
             border-bottom: none !important;
-            background: #fff !important;
-            color: #115e59 !important;
+            background: var(--accent) !important;
+            color: #fff !important;
             font-size: 0.82rem !important;
             font-weight: 600 !important;
             align-self: center;
@@ -326,8 +326,8 @@
 
         .dms-nav-upload:hover,
         .dms-nav-upload.is-active {
-            background: #ecfdf5 !important;
-            color: #0f766e !important;
+            background: var(--accent-dark) !important;
+            color: #fff !important;
             border-bottom-color: transparent !important;
         }
 
@@ -855,13 +855,13 @@
 
         .sidebar .folder-toggle.active {
             background: var(--sidebar-active);
-            border-color: #99f6e4;
-            color: #115e59;
+            border-color: #bfdbfe;
+            color: #1e3a8a;
             font-weight: 600;
         }
 
         .sidebar .folder-toggle.active .caret {
-            color: #0f766e;
+            color: #1d4ed8;
         }
 
         .folder-blocks-main {
