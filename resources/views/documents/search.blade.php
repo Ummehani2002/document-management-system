@@ -202,7 +202,7 @@
     }
 
     .dms-grid-table.dms-search-grid {
-        min-width: 1900px;
+        min-width: 2300px;
         width: 100%;
         table-layout: fixed;
         border-collapse: separate;
@@ -295,33 +295,33 @@
     }
 
     .dms-search-grid .col-name {
-        width: 22%;
-        min-width: 340px;
+        width: 18%;
+        min-width: 300px;
     }
 
     .dms-search-grid .col-reference {
-        width: 14%;
-        min-width: 210px;
+        width: 12%;
+        min-width: 200px;
     }
 
     .dms-search-grid .col-revision {
-        width: 6%;
-        min-width: 96px;
+        width: 5%;
+        min-width: 90px;
     }
 
     .dms-search-grid .col-subject {
-        width: 18%;
-        min-width: 280px;
+        width: 28%;
+        min-width: 420px;
     }
 
     .dms-search-grid .col-folder {
-        width: 10%;
-        min-width: 150px;
+        width: 9%;
+        min-width: 140px;
     }
 
     .dms-search-grid .col-project {
-        width: 16%;
-        min-width: 240px;
+        width: 14%;
+        min-width: 220px;
     }
 
     .dms-search-grid .col-modified {
@@ -365,19 +365,28 @@
     }
 
     .dms-search-grid .dms-file-cell > span:last-child,
-    .dms-search-grid .doc-subject-cell,
     .dms-search-grid .col-project,
     .dms-search-grid .col-reference {
         overflow-wrap: anywhere;
         word-break: break-word;
     }
 
-    .dms-search-grid .dms-file-cell > span:last-child,
-    .dms-search-grid .doc-subject-cell {
+    .dms-search-grid .dms-file-cell > span:last-child {
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
         overflow: hidden;
+    }
+
+    /* Autofit Subject: show full text, wrap naturally */
+    .dms-search-grid .doc-subject-cell,
+    .dms-search-grid td.col-subject {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+        overflow-wrap: break-word;
+        word-break: break-word;
+        line-height: 1.4;
     }
 
     .dms-search-grid tbody tr[id^="preview-row-"] td {
