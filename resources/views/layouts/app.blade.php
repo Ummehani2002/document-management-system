@@ -738,7 +738,8 @@
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            padding: 0 10px 10px;
+            align-items: center;
+            padding: 0 20px 20px 16px;
         }
 
         body.dms-search-shell .main-content .container {
@@ -756,13 +757,19 @@
             border-radius: 8px;
             box-shadow: none;
             background: #fff;
+            align-self: stretch;
         }
 
+        /* Match Workspace/Home: center the folder browse card */
         body.dms-search-shell .folder-blocks-main:not([hidden]) {
             flex: 1 1 auto;
             min-height: 0;
             overflow: auto;
-            margin: 10px 0 0;
+            width: 100%;
+            max-width: min(100%, 1480px);
+            margin: 20px auto;
+            align-self: center;
+            box-sizing: border-box;
         }
 
         .dms-sidebar-toggle {
