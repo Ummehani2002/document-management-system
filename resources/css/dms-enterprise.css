@@ -1,14 +1,16 @@
 /**
- * Tanseeq DMS — enterprise shell polish (Fluent-inspired, navy brand).
+ * Tanseeq DMS — Filament-inspired enterprise shell.
  * Loaded via Vite. Complements layouts/app.blade.php base styles.
  */
 
 :root {
-    --dms-radius: 8px;
-    --dms-radius-sm: 6px;
-    --dms-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
-    --dms-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-    --dms-focus: 0 0 0 3px rgba(59, 130, 246, 0.28);
+    --dms-radius: 12px;
+    --dms-radius-sm: 8px;
+    --dms-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --dms-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.03);
+    --dms-focus: 0 0 0 3px rgba(13, 148, 136, 0.22);
+    --dms-primary: #115e59;
+    --dms-primary-hover: #0f766e;
 }
 
 /* —— Page header —— */
@@ -18,33 +20,33 @@
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
-    margin: 0 0 22px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--border, #e2e8f0);
+    margin: 0 0 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e2e8f0;
 }
 
 .dms-page-header h2 {
-    margin: 0 0 6px;
-    font-size: 1.35rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    color: var(--navy, #0b1f3a);
+    margin: 0 0 4px;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: #0f172a;
 }
 
 .dms-page-kicker {
     margin: 0 0 4px;
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--text-muted, #64748b);
+    color: #64748b;
 }
 
 .dms-page-lead {
     margin: 0;
     max-width: 52rem;
     font-size: 0.9rem;
-    color: var(--text-muted, #64748b);
+    color: #64748b;
     line-height: 1.5;
 }
 
@@ -59,23 +61,24 @@
 .main-content .container {
     border-radius: var(--dms-radius);
     box-shadow: var(--dms-shadow);
-    border-color: #e8eef5;
-    padding: 28px 32px 36px;
+    border-color: #e2e8f0;
+    padding: 24px 28px 28px;
 }
 
 body.dms-search-shell .main-content .container {
     max-width: none;
     width: 100%;
-    padding: 12px 14px 10px;
-    border: 1px solid #edebe9;
+    padding: 14px 16px 12px;
+    border: 1px solid #e2e8f0;
     box-shadow: none;
+    border-radius: 12px;
 }
 
 .main-content .card {
-    border-radius: var(--dms-radius);
-    border-color: #e8eef5;
-    box-shadow: var(--dms-shadow-sm);
-    padding: 18px 20px;
+    border-radius: var(--dms-radius-sm);
+    border-color: #e2e8f0;
+    box-shadow: none;
+    padding: 16px 18px;
     background: #fff;
 }
 
@@ -83,15 +86,15 @@ body.dms-search-shell .main-content .container {
     margin: 0 0 8px;
     font-size: 0.95rem;
     font-weight: 600;
-    color: var(--navy, #0b1f3a);
+    color: #0f172a;
 }
 
 /* —— Forms —— */
 .main-content label {
     font-size: 0.78rem;
     font-weight: 600;
-    letter-spacing: 0.02em;
-    color: #334155;
+    letter-spacing: 0.01em;
+    color: #475569;
     margin-bottom: 6px;
 }
 
@@ -115,7 +118,7 @@ body.dms-search-shell .main-content .container {
 .main-content select:focus,
 .main-content textarea:focus {
     outline: none;
-    border-color: #3b82f6;
+    border-color: #0d9488;
     box-shadow: var(--dms-focus);
 }
 
@@ -128,23 +131,26 @@ body.dms-search-shell .main-content .container {
     font-size: 0.85rem;
     padding: 9px 16px;
     letter-spacing: 0.01em;
-    transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+    background: var(--dms-primary);
+    transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .main-content button:hover,
 .main-content .btn-primary:hover {
-    box-shadow: 0 4px 12px rgba(11, 31, 58, 0.18);
+    background: var(--dms-primary-hover);
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2);
 }
 
 .dms-btn-secondary {
     background: #fff !important;
-    color: var(--navy, #0b1f3a) !important;
+    color: #0f172a !important;
     border: 1px solid #cbd5e1 !important;
 }
 
 .dms-btn-secondary:hover {
     background: #f8fafc !important;
     border-color: #94a3b8 !important;
+    box-shadow: none !important;
 }
 
 /* —— Upload mode pills —— */
@@ -171,22 +177,22 @@ body.dms-search-shell .main-content .container {
 
 .dms-mode-option:has(input:checked),
 .dms-mode-option.is-selected {
-    border-color: #3b82f6;
-    background: #eff6ff;
+    border-color: #0d9488;
+    background: #f0fdfa;
     box-shadow: var(--dms-focus);
 }
 
 .dms-mode-option input {
     width: auto !important;
     margin: 0 !important;
-    accent-color: #1d4ed8;
+    accent-color: #0f766e;
 }
 
 .dms-mode-option strong {
     display: block;
     font-weight: 600;
     font-size: 0.88rem;
-    color: var(--navy, #0b1f3a);
+    color: #0f172a;
 }
 
 .dms-mode-option span {
@@ -210,34 +216,39 @@ body.dms-search-shell .main-content .container {
     margin: 0;
 }
 
-/* —— Data grid —— */
+/* —— Data grid (Filament-like) —— */
 .dms-grid-wrap {
     border: 1px solid #e2e8f0;
     border-radius: var(--dms-radius);
     overflow: auto;
     background: #fff;
-    box-shadow: var(--dms-shadow-sm);
+    box-shadow: none;
 }
 
 .main-content .dms-grid-table {
     margin: 0;
+    border-collapse: separate;
+    border-spacing: 0;
 }
 
 .main-content .dms-grid-table thead th {
-    background: #f1f5f9;
-    color: #334155;
-    font-size: 0.72rem;
+    background: #fff;
+    color: #64748b;
+    font-size: 0.78rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+    text-transform: none;
+    border: none;
     border-bottom: 1px solid #e2e8f0;
-    padding: 12px 14px;
+    padding: 12px 16px;
 }
 
 .main-content .dms-grid-table tbody td {
-    padding: 12px 14px;
+    padding: 12px 16px;
+    border: none;
     border-bottom: 1px solid #f1f5f9;
-    vertical-align: top;
+    vertical-align: middle;
+    color: #334155;
 }
 
 .main-content .dms-grid-table tbody tr:hover td {
@@ -245,7 +256,7 @@ body.dms-search-shell .main-content .container {
 }
 
 .main-content .dms-grid-table tbody tr:nth-child(even) td {
-    background: #fcfdfe;
+    background: transparent;
 }
 
 .main-content .dms-grid-table tbody tr:nth-child(even):hover td {
@@ -261,21 +272,21 @@ body.dms-search-shell .main-content .container {
 
 /* —— Header polish —— */
 .dms-brand-title {
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.01em;
 }
 
 .dms-brand-subtitle {
-    opacity: 0.85;
-    letter-spacing: 0.04em;
+    opacity: 0.88;
+    letter-spacing: 0.01em;
 }
 
 .dms-nav-link {
-    border-radius: 4px 4px 0 0;
+    border-radius: 6px 6px 0 0;
 }
 
 .dms-nav-link.is-active {
-    background: rgba(59, 130, 246, 0.12);
+    background: rgba(255, 255, 255, 0.12);
 }
 
 .dms-date-pill {
@@ -300,9 +311,9 @@ body.dms-search-shell .main-content .container {
 /* —— Upload progress —— */
 #upload-progress {
     border-radius: var(--dms-radius-sm) !important;
-    border: 1px solid #bfdbfe !important;
-    background: #eff6ff !important;
-    color: #1e3a8a !important;
+    border: 1px solid #99f6e4 !important;
+    background: #f0fdfa !important;
+    color: #115e59 !important;
     font-weight: 500;
 }
 
@@ -315,13 +326,13 @@ body.dms-search-shell .main-content .container {
 
 .dms-file-icon {
     flex: 0 0 auto;
-    min-width: 34px;
-    height: 34px;
+    min-width: 30px;
+    height: 30px;
     border-radius: 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     font-weight: 700;
     letter-spacing: 0.02em;
 }
@@ -341,7 +352,7 @@ body.dms-search-shell .main-content .container {
 }
 
 .dms-breadcrumb a {
-    color: #1d4ed8 !important;
+    color: #0f766e !important;
     text-decoration: none !important;
     font-weight: 500;
 }
@@ -351,7 +362,7 @@ body.dms-search-shell .main-content .container {
 }
 
 .dms-breadcrumb .is-current {
-    color: var(--navy, #0b1f3a);
+    color: #0f172a;
     font-weight: 600;
 }
 
@@ -361,6 +372,6 @@ body.dms-search-shell .main-content .container {
     }
 
     .main-content .container {
-        padding: 20px 16px 28px;
+        padding: 18px 14px 24px;
     }
 }

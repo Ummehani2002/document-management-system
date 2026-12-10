@@ -6,32 +6,32 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/css/dms-enterprise.css', 'resources/js/app.js'])
 
     <style>
         :root {
-            --navy: #0b1f3a;
-            --navy-hover: #163a66;
-            --navy-soft: #1e4d7b;
-            --accent: #3b82f6;
-            --accent-dark: #1d4ed8;
-            --gold: #3b82f6;
-            --gold-dark: #1d4ed8;
+            --navy: #115e59;
+            --navy-hover: #0f766e;
+            --navy-soft: #0d9488;
+            --accent: #0d9488;
+            --accent-dark: #0f766e;
+            --gold: #0d9488;
+            --gold-dark: #0f766e;
             --green: #15803d;
             --green-soft: #dcfce7;
             --green-text: #166534;
-            --bg-page: #e8eef5;
+            --bg-page: #f1f5f9;
             --bg-card: #ffffff;
             --border: #e2e8f0;
-            --text: #0b1f3a;
+            --text: #0f172a;
             --text-muted: #64748b;
-            --sidebar-bg: #0b1f3a;
-            --sidebar-text: #e2e8f0;
+            --sidebar-bg: #f8fafc;
+            --sidebar-text: #334155;
             --sidebar-muted: #94a3b8;
-            --sidebar-active: #1e4d7b;
-            --header-top-h: 58px;
-            --header-nav-h: 52px;
+            --sidebar-active: #ccfbf1;
+            --header-top-h: 56px;
+            --header-nav-h: 48px;
         }
 
         html, body {
@@ -40,7 +40,7 @@
         }
 
         body {
-            font-family: "Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif;
+            font-family: "Figtree", "Segoe UI", system-ui, -apple-system, sans-serif;
             background: var(--bg-page);
             margin: 0;
             color: var(--text);
@@ -66,11 +66,11 @@
         }
 
         .main-content a {
-            color: var(--gold-dark);
+            color: #0f766e;
         }
 
         .main-content a:hover {
-            color: var(--gold);
+            color: #115e59;
         }
 
         .dms-header {
@@ -79,7 +79,7 @@
             position: sticky;
             top: 0;
             z-index: 100;
-            box-shadow: 0 2px 12px rgba(11, 31, 58, 0.28);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
             border-bottom: none;
         }
 
@@ -89,7 +89,7 @@
             justify-content: space-between;
             gap: 20px;
             min-height: var(--header-top-h);
-            padding: 0 28px;
+            padding: 0 24px;
             background: var(--navy);
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
@@ -274,23 +274,24 @@
             align-items: center;
             justify-content: center;
             flex-wrap: wrap;
-            gap: 4px 0;
+            gap: 2px 0;
             min-height: var(--header-nav-h);
-            padding: 0 20px;
-            background: #0a1a31;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 0 16px;
+            background: #0f766e;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
 
         .dms-nav-link {
             display: inline-block;
-            padding: 12px 14px 10px;
-            color: rgba(255, 255, 255, 0.78);
+            padding: 11px 14px 9px;
+            color: rgba(255, 255, 255, 0.82);
             text-decoration: none;
             font-size: 0.84rem;
             font-weight: 600;
             letter-spacing: 0.01em;
             text-transform: none;
             border-bottom: 3px solid transparent;
+            border-radius: 6px 6px 0 0;
             transition: color 0.15s, border-color 0.15s, background 0.15s;
             white-space: nowrap;
         }
@@ -313,11 +314,11 @@
         .dms-nav-upload {
             margin-left: 6px;
             margin-right: 4px;
-            padding: 8px 14px !important;
-            border-radius: 6px !important;
+            padding: 7px 14px !important;
+            border-radius: 8px !important;
             border-bottom: none !important;
-            background: var(--accent) !important;
-            color: #fff !important;
+            background: #fff !important;
+            color: #115e59 !important;
             font-size: 0.82rem !important;
             font-weight: 600 !important;
             align-self: center;
@@ -325,8 +326,8 @@
 
         .dms-nav-upload:hover,
         .dms-nav-upload.is-active {
-            background: var(--accent-dark) !important;
-            color: #fff !important;
+            background: #ecfdf5 !important;
+            color: #0f766e !important;
             border-bottom-color: transparent !important;
         }
 
@@ -467,11 +468,13 @@
 
         .dms-nav-link:hover {
             color: #fff;
+            background: rgba(255, 255, 255, 0.08);
         }
 
         .dms-nav-link.is-active {
-            border-bottom-color: var(--accent);
+            border-bottom-color: #fff;
             color: #fff;
+            background: rgba(255, 255, 255, 0.12);
         }
 
         .dms-entity-badge {
@@ -482,9 +485,9 @@
             margin-left: 12px;
             padding: 6px 12px;
             border-radius: 999px;
-            background: rgba(59, 130, 246, 0.18);
-            border: 1px solid rgba(147, 197, 253, 0.45);
-            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #ecfdf5;
             font-size: 0.78rem;
             font-weight: 700;
             letter-spacing: 0.04em;
@@ -612,19 +615,19 @@
             overflow-x: hidden;
             background: var(--bg-page);
             min-width: 0;
-            padding: 0 32px 40px 24px;
+            padding: 0 20px 28px 16px;
             box-sizing: border-box;
         }
 
         .container {
             max-width: min(100%, 1480px);
             width: 100%;
-            margin: 32px auto 40px;
+            margin: 20px auto 28px;
             background: var(--bg-card);
-            padding: 32px 36px;
-            border-radius: 8px;
+            padding: 24px 28px;
+            border-radius: 12px;
             border: 1px solid var(--border);
-            box-shadow: 0 4px 16px rgba(33, 45, 62, 0.06);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
         }
 
         h2 {
@@ -791,16 +794,16 @@
         }
 
         .dms-sidebar-toggle[aria-expanded="true"] {
-            background: rgba(59, 130, 246, 0.28);
-            border-color: rgba(147, 197, 253, 0.55);
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(255, 255, 255, 0.45);
         }
 
         .sidebar {
-            width: 215px;
-            min-width: 215px;
+            width: 240px;
+            min-width: 240px;
             background: var(--sidebar-bg);
-            border-right: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 16px;
+            border-right: 1px solid var(--border);
+            padding: 14px 12px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
@@ -809,7 +812,7 @@
         .sidebar-shell {
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 4px;
             align-items: stretch;
         }
 
@@ -820,38 +823,45 @@
         }
 
         .sidebar .folder-item {
-            margin-bottom: 12px;
+            margin-bottom: 2px;
         }
 
         .sidebar .folder-toggle {
             width: 100%;
             text-align: left;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid transparent;
+            background: transparent;
             color: var(--sidebar-text);
-            border-radius: 10px;
-            padding: 12px 14px;
-            font-size: 12.5px;
-            font-weight: 400;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 0.84rem;
+            font-weight: 500;
             display: flex;
             align-items: center;
             justify-content: space-between;
+            box-shadow: none;
         }
 
         .sidebar .folder-toggle:hover {
-            background: rgba(255, 255, 255, 0.1);
-            border-color: rgba(147, 197, 253, 0.35);
+            background: #fff;
+            border-color: #e2e8f0;
+            color: #0f172a;
         }
 
         .sidebar .folder-toggle .caret {
-            font-size: 0.8rem;
+            font-size: 0.75rem;
             color: var(--sidebar-muted);
         }
 
         .sidebar .folder-toggle.active {
             background: var(--sidebar-active);
-            border-color: var(--accent);
-            color: #fff;
+            border-color: #99f6e4;
+            color: #115e59;
+            font-weight: 600;
+        }
+
+        .sidebar .folder-toggle.active .caret {
+            color: #0f766e;
         }
 
         .folder-blocks-main {
@@ -976,29 +986,45 @@
         .dms-grid-wrap {
             padding: 0;
             overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #fff;
         }
 
         .dms-grid-table {
             width: 100%;
-            border-collapse: collapse;
+            border-collapse: separate;
+            border-spacing: 0;
         }
 
         .dms-grid-table th,
         .dms-grid-table td {
-            border: 1px solid #cbd5e1;
-            padding: 10px 12px;
+            border: none;
+            border-bottom: 1px solid #f1f5f9;
+            padding: 12px 16px;
             text-align: left;
-            vertical-align: top;
+            vertical-align: middle;
         }
 
         .dms-grid-table thead th {
-            background: #f1f5f9;
-            color: var(--text);
-            border-color: #cbd5e1;
+            background: #fff;
+            color: #64748b;
+            border-bottom: 1px solid #e2e8f0;
             font-weight: 600;
+            font-size: 0.78rem;
+            text-transform: none;
+            letter-spacing: 0;
+        }
+
+        .dms-grid-table tbody tr:hover td {
+            background: #f8fafc;
         }
 
         .dms-grid-table tbody tr:nth-child(even) td {
+            background: transparent;
+        }
+
+        .dms-grid-table tbody tr:nth-child(even):hover td {
             background: #f8fafc;
         }
 
@@ -1017,8 +1043,8 @@
 
         @media (max-width: 1200px) {
             .sidebar {
-                width: 190px;
-                min-width: 190px;
+                width: 210px;
+                min-width: 210px;
             }
         }
     </style>

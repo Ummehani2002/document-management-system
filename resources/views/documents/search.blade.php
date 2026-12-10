@@ -41,10 +41,10 @@
 
     .dms-search-title-row h2 {
         margin: 0;
-        font-size: 1.2rem;
-        font-weight: 600;
-        letter-spacing: -0.02em;
-        color: #0b1f3a;
+        font-size: 1.35rem;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        color: #0f172a;
         line-height: 1.2;
     }
 
@@ -52,7 +52,7 @@
         flex: 0 0 auto;
         font-size: 0.8rem;
         font-weight: 600;
-        color: #0078d4;
+        color: #0f766e;
         text-decoration: none;
         white-space: nowrap;
     }
@@ -100,21 +100,21 @@
     .dms-search-chrome .search-form input[type="text"]:focus,
     .dms-search-chrome .search-form select:focus {
         outline: none;
-        border-color: #0078d4 !important;
-        box-shadow: 0 0 0 1px #0078d4 !important;
+        border-color: #0d9488 !important;
+        box-shadow: 0 0 0 1px #0d9488 !important;
     }
 
     .dms-search-chrome .search-form button[type="submit"] {
-        border-radius: 4px;
+        border-radius: 8px;
         padding: 7px 16px;
         margin: 0 !important;
         font-weight: 600;
-        background: #0b1f3a;
+        background: #115e59;
         min-height: 32px;
     }
 
     .dms-search-chrome .search-form button[type="submit"]:hover {
-        background: #163a66;
+        background: #0f766e;
     }
 
     .dms-search-chrome .search-form .dms-search-submit-wrap {
@@ -237,8 +237,8 @@
 
     .dms-search-grid thead th.dms-col-filterable.is-active,
     .dms-search-grid thead th:has(.dms-col-menu-trigger.is-active) {
-        background: #deecf9 !important;
-        color: #0078d4;
+        background: #f0fdfa !important;
+        color: #0f766e;
     }
 
     .dms-search-grid tbody td {
@@ -257,7 +257,7 @@
 
     .dms-search-grid tbody tr:hover td:first-child,
     .dms-search-grid tbody tr.bulk-row-selected > td:first-child {
-        box-shadow: inset 3px 0 0 #0078d4;
+        box-shadow: inset 3px 0 0 #0d9488;
     }
 
     .dms-search-grid .col-name {
@@ -313,13 +313,13 @@
     }
 
     .dms-search-grid .dms-file-cell a {
-        color: #0b1f3a;
+        color: #0f172a;
         text-decoration: none;
         font-weight: 500;
     }
 
     .dms-search-grid .dms-file-cell a:hover {
-        color: #0078d4;
+        color: #0f766e;
         text-decoration: underline;
     }
 
@@ -375,8 +375,8 @@
     }
 
     .dms-col-menu-trigger.is-active {
-        color: #0078d4;
-        background: #deecf9;
+        color: #0f766e;
+        background: #f0fdfa;
     }
 
     .dms-col-menu-label {
@@ -498,8 +498,8 @@
     }
 
     .dms-col-filter-actions .dms-filter-apply {
-        background: #0078d4;
-        border: 1px solid #0078d4;
+        background: #115e59;
+        border: 1px solid #115e59;
         color: #fff;
     }
 
