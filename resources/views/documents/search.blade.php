@@ -226,13 +226,43 @@
         font-weight: 600;
         letter-spacing: 0;
         text-transform: none;
-        padding: 11px 14px;
+        padding: 8px 10px;
         box-shadow: inset 0 -1px 0 #e2e8f0;
         vertical-align: middle;
     }
 
-    .dms-search-grid thead th .dms-col-menu-trigger {
+    /* Header triggers must NOT inherit global navy .main-content button styles */
+    .main-content .dms-search-grid thead th .dms-col-menu-trigger,
+    .dms-search-grid thead th .dms-col-menu-trigger,
+    .main-content .dms-col-menu-trigger {
+        background: transparent !important;
         color: #334155 !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 4px 6px !important;
+        border-radius: 4px !important;
+        font-weight: 600 !important;
+        font-size: inherit !important;
+        letter-spacing: inherit !important;
+        text-transform: none !important;
+        min-height: 0 !important;
+    }
+
+    .main-content .dms-search-grid thead th .dms-col-menu-trigger:hover,
+    .dms-search-grid thead th .dms-col-menu-trigger:hover,
+    .main-content .dms-col-menu-trigger:hover,
+    .main-content .dms-search-grid thead th .dms-col-menu-trigger[aria-expanded="true"],
+    .dms-search-grid thead th .dms-col-menu-trigger[aria-expanded="true"] {
+        background: #e2e8f0 !important;
+        color: #0f172a !important;
+        box-shadow: none !important;
+    }
+
+    .main-content .dms-search-grid thead th .dms-col-menu-trigger.is-active,
+    .dms-search-grid thead th .dms-col-menu-trigger.is-active {
+        background: #eff6ff !important;
+        color: #1d4ed8 !important;
+        box-shadow: none !important;
     }
 
     .dms-search-grid thead th:has(.dms-col-filter-menu.is-open) {

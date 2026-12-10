@@ -141,6 +141,30 @@ body.dms-search-shell .main-content .container {
     box-shadow: 0 4px 12px rgba(11, 31, 58, 0.18);
 }
 
+/* Column sort/filter triggers are header text, not primary buttons */
+.main-content button.dms-col-menu-trigger,
+.main-content .dms-col-menu-trigger {
+    background: transparent !important;
+    color: #334155 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 4px 6px !important;
+}
+
+.main-content button.dms-col-menu-trigger:hover,
+.main-content .dms-col-menu-trigger:hover,
+.main-content button.dms-col-menu-trigger[aria-expanded="true"] {
+    background: #e2e8f0 !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+}
+
+.main-content button.dms-col-menu-trigger.is-active {
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    box-shadow: none !important;
+}
+
 .dms-btn-secondary {
     background: #fff !important;
     color: #0f172a !important;
